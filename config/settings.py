@@ -56,6 +56,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "accounts",
+    "tables",
+    "menu",
+    "orders",
+    "complaints",
+    "recommendations",
 ]
 
 MIDDLEWARE = [
@@ -89,8 +95,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Enabled in Phase 1 once accounts.StaffUser is defined (before the initial migration is created/applied).
-# AUTH_USER_MODEL = "accounts.StaffUser"
+AUTH_USER_MODEL = "accounts.StaffUser"
 
 
 DATABASES = {
@@ -151,9 +156,10 @@ STORAGES = {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
     },
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
     },
 }
+WHITENOISE_USE_FINDERS = True
 
 
 # Security cookie defaults per Blueprint section 11
