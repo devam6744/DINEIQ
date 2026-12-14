@@ -1,0 +1,39 @@
+# Python / virtualenv
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Django / SQLite / Secrets
+.env
+.env.*
+!.env.example
+db.sqlite3
+db.sqlite3-journal
+db.sqlite3-wal
+db.sqlite3-shm
+/media/
+/staticfiles/
+*.log
+
+# Testing / Coverage / Linting
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Superpowers / Gravitas scratch
+.superpowers/
+.gravitas/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
