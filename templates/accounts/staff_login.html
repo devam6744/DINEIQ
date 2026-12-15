@@ -83,6 +83,29 @@
     </button>
   </form>
 </section>
+
+{% if dev_mode %}
+<aside class="dev-panel" aria-label="Temporary Dev Staff Access">
+  <p class="dev-panel-title">Dev Quick Staff Sign-In (DEBUG only)</p>
+  <div class="dev-btn-grid">
+    <form method="post" action="/dev/quick-login/staff/">
+      {% csrf_token %}
+      <input type="hidden" name="role" value="waiter">
+      <button type="submit" class="dev-chip">Waiter (waiter1)</button>
+    </form>
+    <form method="post" action="/dev/quick-login/staff/">
+      {% csrf_token %}
+      <input type="hidden" name="role" value="kitchen">
+      <button type="submit" class="dev-chip">Kitchen (kitchen1)</button>
+    </form>
+    <form method="post" action="/dev/quick-login/staff/">
+      {% csrf_token %}
+      <input type="hidden" name="role" value="admin">
+      <button type="submit" class="dev-chip">Admin (admin)</button>
+    </form>
+  </div>
+</aside>
+{% endif %}
 {% endblock %}
 
 {% block footer_link %}

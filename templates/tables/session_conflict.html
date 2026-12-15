@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Active Session Conflict — DineIQ{% endblock %}
+
+{% block content %}
+<section class="auth-card" aria-labelledby="conflict-heading">
+  <h1 id="conflict-heading" class="card-title">You Already Have an Open Session</h1>
+
+  <div class="alert alert-error" role="alert">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <path d="M12 8v4M12 16h.01"/>
+    </svg>
+    <span>{{ error_message }}</span>
+  </div>
+
+  <div class="secondary-actions">
+    <a class="btn btn-primary" href="/menu/">Return to My Active Session</a>
+    <a class="text-link-btn" href="/">Back to Home</a>
+  </div>
+</section>
+{% endblock %}

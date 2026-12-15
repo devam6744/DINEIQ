@@ -82,4 +82,24 @@
     <span>Your details are secure and used exclusively for your active table session and loyalty rewards at DineIQ.</span>
   </p>
 </section>
+
+{% if dev_mode %}
+<aside class="dev-panel" aria-label="Temporary Dev Customer Access">
+  <p class="dev-panel-title">Dev Quick Sign-In (DEBUG only)</p>
+  <div class="dev-btn-grid">
+    <form method="post" action="/dev/quick-login/customer/">
+      {% csrf_token %}
+      <input type="hidden" name="slot" value="1">
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button type="submit" class="dev-chip">Enter as Demo Guest 1</button>
+    </form>
+    <form method="post" action="/dev/quick-login/customer/">
+      {% csrf_token %}
+      <input type="hidden" name="slot" value="2">
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button type="submit" class="dev-chip">Enter as Demo Guest 2</button>
+    </form>
+  </div>
+</aside>
+{% endif %}
 {% endblock %}

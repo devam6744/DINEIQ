@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Table {{ table.table_number }} — DineIQ{% endblock %}
+
+{% block topbar_badge %}
+<span class="context-badge">Table {{ table.table_number }} QR</span>
+{% endblock %}
+
+{% block content %}
+<section class="auth-card" aria-labelledby="table-entry-heading">
+  <h1 id="table-entry-heading" class="card-title">Table {{ table.table_number }}</h1>
+  <p class="card-subtitle">
+    Hi <strong>{{ customer.name }}</strong>, choose how you would like to order today.
+  </p>
+
+  {% if existing_session %}
+  <div class="status-banner" role="status">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <path d="M12 8v4M12 16h.01"/>
+    </svg>
+    <span>
+      You have an open
+      {% if existing_session.table %}Table {{ existing_session.table.table_number }}{% else %}Takeaway{% endif %}
+      session. Starting a new one will close it if no orders were placed.
+    </span>
+  </div>
+  {% endif %}
+
+  <div class="choice-grid">
+    <form method="post" action="/session/start/" class="choice-form" data-loading-form>
+      {% csrf_token %}
+      <input type="hidden" name="session_type" value="dine_in">
+      <input type="hidden" name="table_id" value="{{ table.id }}">
+      <button type="submit" class="choice-btn choice-btn--primary" data-loading-label="Opening table...">
+        <span>
+          <span class="choice-title">Dine-In at Table {{ table.table_number }}</span>
+          <span class="choice-meta">Waiter verifies table once · Pay at end of meal</span>
+        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F6F4A" stroke-width="2" aria-hidden="true">
+          <path d="M5 12h14M13 6l6 6-6 6"/>
+        </svg>
+      </button>
+    </form>
+
+    <form method="post" action="/session/start/" class="choice-form" data-loading-form>
+      {% csrf_token %}
+      <input type="hidden" name="session_type" value="takeaway">
+      <button type="submit" class="choice-btn" data-loading-label="Starting takeaway...">
+        <span>
+          <span class="choice-title">Takeaway (Pack &amp; Pick Up)</span>
+          <span class="choice-meta">Pay after kitchen accepts · Token counter pickup</span>
+        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M5 12h14M13 6l6 6-6 6"/>
+        </svg>
+      </button>
+    </form>
+  </div>
+</section>
+{% endblock %}

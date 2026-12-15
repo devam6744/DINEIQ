@@ -54,4 +54,22 @@ Customers sign in via a 3-step OTP flow (`/login/` → `/login/verify/` → `/lo
 2. **Q: Why rotate the session key on login (`cycle_key()`) and restrict `?next=` redirects?**
    **A:** Rotating the session key stops session fixation (where an attacker tricks a victim into using a known session ID before login). Validating `?next=` against `url_has_allowed_host_and_scheme` prevents open-redirect phishing after login.
 
+---
+
+## Phase 3: Table & Takeaway QR Entry, Sessions, Join Codes & Force-Close
+
+### How It Works
+Scanning `/menu/<table_uuid>/` or `/takeaway/` never creates a `TableSession` anonymously (`BR-05`); it enforces OTP login first. Once authenticated, `start_dinein_session()` creates a `TableSession` with a 4-digit `join_code` and sets `Table.is_active_session = True` inside `transaction.atomic()`, while `start_takeaway_session()` creates a session with `table=None`. If another customer owns an open session on that table, `join_table_session()` prompts for the 4-digit code (5 wrong attempts trigger a 10-minute `DatabaseCache` lockout) and stores `joined_session_id` in the member's HTTP session without overwriting the owner (`T-02`). Waiter/Admin can force-close any unpaid session via `/api/waiter/sessions/<id>/close/` with a mandatory reason, atomically cancelling unserved orders and freeing the table (`T-17`). Idle sessions with no non-cancelled orders expire after 30 minutes via `expire_stale()`.
+
+### Why It Was Designed This Way
+- **Storing Owner in DB (`TableSession.customer`) and Member in HTTP Session:** Allows an owner to recover their table seamlessly even if they log in on another phone, while forcing members on new devices to re-verify the 4-digit join code (`BR-09`).
+- **Central `expire_stale()` service called on entry & feeds:** Avoids needing background Celery/Redis workers while guaranteeing stale tables are cleaned up right before a new guest scans a QR code.
+
+### Likely Viva Questions & Answers
+1. **Q: How do you prevent two customers from opening two separate sessions on the same empty table at the exact same millisecond?**
+   **A:** Both a conditional DB check inside `transaction.atomic()` (`IMMEDIATE` SQLite transaction mode) and the partial `UniqueConstraint` (`uniq_open_session_per_table`) enforce that only one open (`active` or `bill_requested`) session can exist per physical table.
+2. **Q: Why does a dining session auto-close on table switch when it has zero active orders, yet block switching when orders exist?**
+   **A:** Empty sessions are harmless accidental scans, so auto-closing frees the table cleanly; once orders exist, kitchen work or billing is involved, so blocking prevents accidental unpaid walkouts (`BR-10`).
+
+
 

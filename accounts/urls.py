@@ -13,4 +13,6 @@ urlpatterns = [
     path("staff/", views.staff_portal_view, name="staff_portal"),
     path("staff/login/", views.staff_login_view, name="staff_login"),
     path("staff/logout/", views.staff_logout_view, name="staff_logout"),
+    path("dev/quick-login/customer/", views.dev_quick_customer_login_view, name="dev_quick_customer"),
+    path("dev/quick-login/staff/", views.dev_quick_staff_login_view, name="dev_quick_staff"),
 ]

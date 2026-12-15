@@ -1,9 +1,11 @@
+from django.conf import settings
 from django.contrib.auth import authenticate
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from accounts.decorators import customer_required, get_authenticated_customer, staff_role_required
-from accounts.models import StaffUser
+from accounts.models import Customer, StaffUser
 from accounts.services.auth import (
     get_staff_home_url,
     login_customer,
@@ -20,17 +22,22 @@ from accounts.services.otp import (
     request_otp,
     verify_otp,
 )
+from tables.models import Table
+
+
+def _dev_context() -> dict:
+    if not settings.DEBUG:
+        return {"dev_mode": False, "demo_tables": []}
+    return {
+        "dev_mode": True,
+        "demo_tables": list(Table.objects.order_by("table_number")[:6]),
+    }
 
 
 def landing_view(request):
     customer = get_authenticated_customer(request)
-    return render(
-        request,
-        "accounts/landing.html",
-        {
-            "customer": customer,
-        },
-    )
+    context = {"customer": customer, **_dev_context()}
+    return render(request, "accounts/landing.html", context)
 
 
 @require_http_methods(["GET", "POST"])
@@ -40,7 +47,7 @@ def customer_login_view(request):
     if existing is not None:
         if not existing.name.strip():
             return redirect("/login/name/")
-        return redirect(safe_next_url(request, raw_next, "/"))
+        return redirect(safe_next_url(request, raw_next, "/menu/"))
 
     phone_input = ""
     error_message = ""
@@ -66,6 +73,7 @@ def customer_login_view(request):
             "phone_input": phone_input,
             "error_message": error_message,
             "next_url": safe_next_url(request, raw_next, ""),
+            **_dev_context(),
         },
     )
 
@@ -103,7 +111,7 @@ def customer_verify_view(request):
                     if next_url:
                         request.session["post_login_next"] = next_url
                     return redirect("/login/name/")
-                return redirect(safe_next_url(request, next_url, "/"))
+                return redirect(safe_next_url(request, next_url, "/menu/"))
 
     return render(
         request,
@@ -123,7 +131,7 @@ def customer_verify_view(request):
 def customer_name_view(request):
     customer = request.customer
     raw_next = request.GET.get("next") or request.POST.get("next") or request.session.get("post_login_next", "")
-    safe_next = safe_next_url(request, raw_next, "/")
+    safe_next = safe_next_url(request, raw_next, "/menu/")
 
     if customer.name.strip():
         request.session.pop("post_login_next", None)
@@ -150,7 +158,7 @@ def customer_name_view(request):
         {
             "name_input": name_input,
             "error_message": error_message,
-            "next_url": safe_next if safe_next != "/" else "",
+            "next_url": safe_next if safe_next != "/menu/" else "",
         },
     )
 
@@ -188,6 +196,7 @@ def staff_login_view(request):
             "username_input": username_input,
             "error_message": error_message,
             "next_url": safe_next_url(request, raw_next, ""),
+            **_dev_context(),
         },
     )
 
@@ -209,3 +218,51 @@ def staff_portal_view(request):
             "staff_user": request.user,
         },
     )
+
+
+@require_http_methods(["POST"])
+def dev_quick_customer_login_view(request):
+    """Temporary DEBUG=True helper for inspecting customer screens; returns 404 when DEBUG=False."""
+    if not settings.DEBUG:
+        raise Http404()
+
+    slot = (request.POST.get("slot") or "1").strip()
+    phone = "9876543211" if slot == "2" else "9876543210"
+    default_name = "Demo Co-Diner" if slot == "2" else "Demo Guest"
+    customer, _ = Customer.objects.get_or_create(
+        phone_number=phone,
+        defaults={"name": default_name},
+    )
+    if not customer.name.strip():
+        customer.name = default_name
+        customer.save(update_fields=["name"])
+
+    login_customer(request, customer)
+    raw_next = request.POST.get("next") or request.GET.get("next") or ""
+    return redirect(safe_next_url(request, raw_next, "/menu/"))
+
+
+@require_http_methods(["POST"])
+def dev_quick_staff_login_view(request):
+    """Temporary DEBUG=True helper for inspecting staff screens; returns 404 when DEBUG=False."""
+    if not settings.DEBUG:
+        raise Http404()
+
+    role = (request.POST.get("role") or StaffUser.Role.WAITER).strip()
+    if role not in StaffUser.Role.values:
+        role = StaffUser.Role.WAITER
+
+    staff_user = StaffUser.objects.filter(role=role, is_active=True).order_by("id").first()
+    if staff_user is None:
+        staff_user = StaffUser.objects.create_user(
+            username=f"demo_{role}",
+            password=None,
+            role=role,
+            is_staff=(role == StaffUser.Role.ADMIN),
+        )
+        staff_user.set_unusable_password()
+        staff_user.save()
+
+    login_staff(request, staff_user)
+    raw_next = request.POST.get("next") or ""
+    return redirect(safe_next_url(request, raw_next, get_staff_home_url(staff_user)))

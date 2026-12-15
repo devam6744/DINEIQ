@@ -1,28 +1,30 @@
 # DineIQ — Implementation Progress
 
-**Current Phase:** Phase 2 (Staff Auth, Roles & Customer OTP) — Completed
-**Next Phase:** Phase 3 (Table & Takeaway QR, Sessions, Join Code) — Awaiting owner approval
+**Current Phase:** Phase 3 (Table & Takeaway QR, Sessions, Join Code) — Completed
+**Next Phase:** Phase 4 (Menu, Languages, Cart, Order Placement, Keyword Assistant) — Awaiting owner approval
 
 ## Decisions Made
 - **Waiter-assisted billing (BR-27 / BR-44):** Approved Option B. Waiter/Admin may request/generate a bill (`redeem_points=False` locked) **only** for waiter-assisted sessions where `placed_by_staff` is set on an order; normal phone sessions remain strictly owner-only per Blueprint Section 4.
 - **Session expiry (BR-10 / BR-24):** Approved Option A. Follow BR-10 (close sessions with no non-cancelled order after 30 min) and BR-24 (expire unpaid takeaway sessions 15 min after first accepted order) literally.
 - **Dependencies (Section 3.1):** Keep strictly to required Blueprint Section 3.1 dependencies in `venv/` + `requirements.txt`.
 - **Static files storage:** Use `whitenoise.storage.CompressedStaticFilesStorage` with `WHITENOISE_USE_FINDERS = True`.
-- **UI/UX Visual Direction:** Owner approved the **Stitch Minimalist Clean Surface** design direction using Blueprint Section 13 tokens (`#1F6F4A` Leaf, `#E3A21A` Turmeric, `#B3261E` Chilli, `#F3F5F4` Steel, `#17201C` Ink), self-hosted **Mukta** fonts, crisp SVG logo/icons (`static/img/dineiq-logo.svg`, zero emojis), and clean semantic HTML.
+- **UI/UX Visual Direction:** Owner chose **Stitch Minimalist Clean Surface** (`#1F6F4A` Leaf, `#E3A21A` Turmeric, `#B3261E` Chilli, `#F3F5F4` Steel, `#17201C` Ink, self-hosted `Mukta`, custom SVG logo, zero emojis).
+- **Temporary Dev Quick-Access:** Added `DEBUG=True`-only quick-login shortcuts (`/dev/quick-login/customer/` & `/dev/quick-login/staff/` + dev shortcut panel on `/`, `/login/`, `/staff/login/`) per owner request so all customer/staff pages can be previewed during development; strictly returns 404 when `DEBUG=False` and **must be removed in Phase 11 hardening**.
 
 ## Completed
 - **Phase 0 (Setup):** Repo, `.env.example`, `venv/`, `requirements.txt`, Django 5.2 settings, docs.
 - **Phase 1 (Models, Constraints, Migrations, Admin, `seed_demo`):** All 6 domain apps, DB constraints, admin inlines/no-delete staff, `tables/qr.py`, `seed_demo`, 8 tests passing.
-- **Phase 2 (Staff Auth & Roles; Customer OTP):**
-  - `accounts/services/otp.py`: forgiving 10-digit normalization, 6-digit CSPRNG OTP stored as HMAC-SHA256 hash in `DatabaseCache`, 5-min expiry, 3 wrong attempts lockout, 30s resend cooldown, 5/hr rate limit, `OTP_MODE=console` terminal output (never returned in HTTP response).
-  - `accounts/services/auth.py` & `accounts/decorators.py`: session key rotation (`cycle_key`) on login, 30-day customer expiry, 12-hour staff expiry, `@customer_required` (with mandatory first-time name gate per BR-04), `@staff_role_required`, safe same-origin `next` redirect check, standard JSON error responses (`accounts/responses.py`).
-  - Stitch-styled mobile-first templates (`landing.html`, `login.html`, `verify.html`, `name.html`, `staff_login.html`, `staff_portal.html`), self-hosted `Mukta` fonts (`static/fonts/`), `static/img/dineiq-logo.svg`, `static/css/dineiq.css`, `static/js/auth-otp.js`.
-  - Tests: `tests/test_phase2_auth.py` (covering `T-01`, `BR-01`–`BR-04`, role 403/401, open-redirect guard) — full suite (14 tests) passing; verified at `360x800` in live browser.
+- **Phase 2 (Staff Auth & Roles; Customer OTP):** Hashed OTP service (`OTP_MODE=console`), 30d/12h sessions with key rotation, `@customer_required` + `@staff_role_required`, Stitch auth templates, 6 tests passing.
+- **Phase 3 (Table & Takeaway QR, Sessions, Join Code):**
+  - `orders/services/expiry.py` + `manage.py expire_stale`: `expire_stale()` closing 30-min idle sessions (`BR-10`) and 15-min unpaid takeaway sessions (`BR-24`), updating `Table.is_active_session` atomically.
+  - `tables/services/sessions.py`: `start_dinein_session()`, `start_takeaway_session()`, `join_table_session()` (4-digit code, 5 wrong tries → 10-min lockout, owner never overwritten, owner auto-restores across devices while members re-enter code), `force_close_session()` (mandatory reason, cancels unserved orders, frees table), `BR-10` table-switch cleanup/conflict guidance.
+  - Views & Stitch templates (`table_entry.html`, `takeaway_entry.html`, `join_table.html`, `session_active.html`, `session_conflict.html`) + `/api/waiter/sessions/<id>/close/`.
+  - Tests: `tests/test_phase3_sessions.py` (`T-02`, `T-17`, `BR-05`–`BR-10`, `BR-21`, `DEBUG` quick-login gate) — full suite (20 tests) passing; verified at `360x800` in live browser.
 
 ## Pending
-- Phase 3: Table & Takeaway QR entry (`/menu/<table_uuid>/`, `/takeaway/`), Dine-in vs Takeaway selection, Join Code & 5-try lockout, Staff Force-Close, 30-min idle expiry (`BR-05`–`BR-10`, `BR-21`, `T-02`, `T-17`).
-- Phases 4–11 per Blueprint Section 14.
+- Phase 4: Bilingual (`en`/`hi`) Menu, food-type marks, cart, order placement (`client_request_id` idempotency, server-side price/availability), parcel option, keyword AI assistant (`BR-11`–`BR-16`, `BR-22`, `BR-45`, `T-03`, `T-04`).
+- Phases 5–11 per Blueprint Section 14 (including removing temporary `DEBUG` quick-access in Phase 11).
 
 ## Known Issues / Notes
-- `OTP_MODE=console` is active for demo/testing; SMS gateway adapter can be wired behind `_deliver_otp()` in `accounts/services/otp.py` later without changing callers.
+- `OTP_MODE=console` active for demo/testing; SMS gateway adapter plugs into `_deliver_otp()` later.
 - `WeasyPrint` runtime GTK/Pango availability on Windows will be verified in Phase 7 (HTML fallback covers failures per BR-37).

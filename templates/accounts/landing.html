@@ -21,7 +21,8 @@
   </div>
 
   <div class="secondary-actions">
-    <p class="field-helper">Scan a Table QR or Counter Takeaway QR to begin an order session.</p>
+    <a class="btn btn-primary" href="/menu/">Open My Dining Session</a>
+    <a class="btn btn-secondary" href="/takeaway/">Takeaway Entry</a>
     <form method="post" action="/logout/" data-loading-form>
       {% csrf_token %}
       <button type="submit" class="btn btn-secondary" data-loading-label="Signing out...">Sign Out</button>
@@ -57,4 +58,41 @@
   </a>
   {% endif %}
 </section>
+
+{% if dev_mode %}
+<aside class="dev-panel" aria-label="Temporary Dev Preview Access">
+  <p class="dev-panel-title">Dev Testing Shortcuts (DEBUG only · Removed before final)</p>
+  <div class="dev-btn-grid">
+    <form method="post" action="/dev/quick-login/customer/">
+      {% csrf_token %}
+      <input type="hidden" name="slot" value="1">
+      <button type="submit" class="dev-chip">Demo Customer 1</button>
+    </form>
+    <form method="post" action="/dev/quick-login/customer/">
+      {% csrf_token %}
+      <input type="hidden" name="slot" value="2">
+      <button type="submit" class="dev-chip">Demo Customer 2</button>
+    </form>
+    <form method="post" action="/dev/quick-login/staff/">
+      {% csrf_token %}
+      <input type="hidden" name="role" value="waiter">
+      <button type="submit" class="dev-chip">Demo Waiter</button>
+    </form>
+    <form method="post" action="/dev/quick-login/staff/">
+      {% csrf_token %}
+      <input type="hidden" name="role" value="kitchen">
+      <button type="submit" class="dev-chip">Demo Kitchen</button>
+    </form>
+    <form method="post" action="/dev/quick-login/staff/">
+      {% csrf_token %}
+      <input type="hidden" name="role" value="admin">
+      <button type="submit" class="dev-chip">Demo Admin</button>
+    </form>
+    <a class="dev-chip" href="/takeaway/">Takeaway QR</a>
+    {% for tbl in demo_tables %}
+    <a class="dev-chip" href="/menu/{{ tbl.id }}/">Table {{ tbl.table_number }} QR</a>
+    {% endfor %}
+  </div>
+</aside>
+{% endif %}
 {% endblock %}
