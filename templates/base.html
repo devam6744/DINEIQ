@@ -1,0 +1,54 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}DineIQ{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/dineiq-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/dineiq.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand-link" href="/">
+          <img src="{% static 'img/dineiq-logo.svg' %}" alt="" width="34" height="34">
+          <span>DineIQ</span>
+        </a>
+        {% block topbar_badge %}
+        <span class="context-badge">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <path d="M14 14h3v3h-3zM20 14v7M14 20h3"/>
+          </svg>
+          <span>QR Table &amp; Takeaway Check-in</span>
+        </span>
+        {% endblock %}
+      </div>
+    </header>
+
+    <main id="main-content" class="main-centered">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="page-footer">
+      {% block footer_link %}
+      <a class="text-link-btn" href="/staff/login/">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2"/>
+          <circle cx="9" cy="12" r="2"/>
+          <path d="M13 11h5M13 14h4"/>
+        </svg>
+        <span>Staff Portal Login</span>
+      </a>
+      {% endblock %}
+    </footer>
+  </div>
+  <script src="{% static 'js/auth-otp.js' %}" defer></script>
+</body>
+</html>

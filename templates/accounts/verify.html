@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Verify OTP — DineIQ{% endblock %}
+
+{% block content %}
+<section class="auth-card" aria-labelledby="verify-heading">
+  <nav class="stepper" aria-label="Sign-in steps">
+    <div class="step-node is-done">
+      <span class="step-circle">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+          <path d="M5 12l5 5L20 7"/>
+        </svg>
+      </span>
+      <span class="step-label">Phone</span>
+    </div>
+    <span class="step-line is-done" aria-hidden="true"></span>
+    <div class="step-node is-active" aria-current="step">
+      <span class="step-circle">2</span>
+      <span class="step-label">OTP</span>
+    </div>
+    <span class="step-line" aria-hidden="true"></span>
+    <div class="step-node">
+      <span class="step-circle">3</span>
+      <span class="step-label">Name</span>
+    </div>
+  </nav>
+
+  <h1 id="verify-heading" class="card-title">Enter 6-digit OTP</h1>
+  <p class="card-subtitle">
+    Sent to <strong class="tabular-nums">{{ masked_phone }}</strong>. Valid for 5 minutes.
+  </p>
+
+  <form method="post" action="/login/verify/" class="form-stack" data-loading-form novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="verify">
+
+    {% if info_message %}
+    <div class="alert alert-info" role="status">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M5 12l5 5L20 7"/>
+      </svg>
+      <span>{{ info_message }}</span>
+    </div>
+    {% endif %}
+
+    {% if error_message %}
+    <div id="otp-error" class="alert alert-error" role="alert">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M12 8v4M12 16h.01"/>
+      </svg>
+      <span>{{ error_message }}</span>
+    </div>
+    {% endif %}
+
+    <div class="field-group">
+      <label class="field-label" for="id_otp">6-Digit Verification Code</label>
+      <input
+        id="id_otp"
+        name="otp"
+        type="text"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="6"
+        pattern="\d{6}"
+        required
+        autofocus
+        placeholder="000000"
+        class="text-input otp-input"
+        {% if error_message %}aria-invalid="true" aria-describedby="otp-error"{% endif %}
+      >
+      <span class="field-helper">You can paste the 6-digit code directly.</span>
+    </div>
+
+    <button type="submit" class="btn btn-primary" data-loading-label="Verifying...">
+      <span>Verify &amp; Continue</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M5 12h14M13 6l6 6-6 6"/>
+      </svg>
+    </button>
+  </form>
+
+  <div class="secondary-actions">
+    <form method="post" action="/login/verify/" data-loading-form>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="resend">
+      <button
+        type="submit"
+        class="btn {% if needs_new_otp %}btn-primary{% else %}btn-secondary{% endif %}"
+        data-resend-btn
+        data-cooldown="{{ cooldown_remaining }}"
+        data-label="Resend OTP"
+        data-no-disable
+      >Resend OTP</button>
+    </form>
+
+    <a class="text-link-btn" href="/login/">Use a different mobile number</a>
+  </div>
+</section>
+{% endblock %}

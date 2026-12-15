@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}DineIQ — Digital Dining{% endblock %}
+
+{% block content %}
+<section class="auth-card" aria-labelledby="landing-heading">
+  <h1 id="landing-heading" class="card-title">Welcome to DineIQ</h1>
+  <p class="card-subtitle">
+    Scan your table or counter QR code to browse the menu, order directly to the kitchen, and pay seamlessly.
+  </p>
+
+  {% if customer %}
+  <div class="alert alert-info" role="status">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="12" cy="8" r="4"/>
+      <path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/>
+    </svg>
+    <span>
+      Signed in as <strong>{{ customer.name|default:"Guest" }}</strong>
+      {% if customer.loyalty_points %} · {{ customer.loyalty_points }} pts{% endif %}
+    </span>
+  </div>
+
+  <div class="secondary-actions">
+    <p class="field-helper">Scan a Table QR or Counter Takeaway QR to begin an order session.</p>
+    <form method="post" action="/logout/" data-loading-form>
+      {% csrf_token %}
+      <button type="submit" class="btn btn-secondary" data-loading-label="Signing out...">Sign Out</button>
+    </form>
+  </div>
+  {% else %}
+  <ul class="role-list">
+    <li>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6F4A" stroke-width="2" aria-hidden="true">
+        <path d="M5 12l5 5L20 7"/>
+      </svg>
+      <span>Quick 6-digit OTP sign-in (no passwords)</span>
+    </li>
+    <li>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6F4A" stroke-width="2" aria-hidden="true">
+        <path d="M5 12l5 5L20 7"/>
+      </svg>
+      <span>Live order tracking &amp; English / हिन्दी menu</span>
+    </li>
+    <li>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6F4A" stroke-width="2" aria-hidden="true">
+        <path d="M5 12l5 5L20 7"/>
+      </svg>
+      <span>Earn loyalty points on every paid bill</span>
+    </li>
+  </ul>
+
+  <a class="btn btn-primary" href="/login/">
+    <span>Sign In with Mobile OTP</span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M5 12h14M13 6l6 6-6 6"/>
+    </svg>
+  </a>
+  {% endif %}
+</section>
+{% endblock %}

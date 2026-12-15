@@ -37,3 +37,21 @@ The domain is split across six focused Django apps (`accounts`, `tables`, `menu`
 2. **Q: Why is `TableSession.table` nullable (`null=True`) with `on_delete=PROTECT`?**
    **A:** A `NULL` table cleanly models a standalone takeaway session without creating fake tables, while `PROTECT` prevents accidentally deleting a physical table that has historical orders and GST bills attached.
 
+---
+
+## Phase 2: Compulsory OTP Login, Session Security & Staff Role Guards
+
+### How It Works
+Customers sign in via a 3-step OTP flow (`/login/` → `/login/verify/` → `/login/name/` for first-time guests). `accounts/services/otp.py` normalizes phone numbers to 10 digits, enforces a 30-second resend cooldown and a 5-per-hour send cap in Django's `DatabaseCache`, generates a 6-digit code using Python's `secrets` module, and stores only an HMAC-SHA256 salted hash (`300 s` expiry, max 3 wrong attempts before challenge invalidation). On verification, `login_customer()` rotates the session key (`cycle_key()`) and sets a 30-day session expiry; `login_staff()` enforces a 12-hour session expiry. Access is guarded by `@customer_required` (enforcing non-empty name) and `@staff_role_required(*roles)`.
+
+### Why It Was Designed This Way
+- **Hashed OTPs in `DatabaseCache` instead of plaintext DB columns:** Keeps ephemeral verification challenges separate from permanent `Customer` records, cleans up automatically via TTL, and prevents plaintext OTP exposure if cache rows are inspected.
+- **Session key rotation (`cycle_key()`) and role decorators:** Rotating the session identifier upon authentication mitigates session fixation attacks. Returning HTTP `403` on wrong staff roles and `401` when unauthenticated cleanly distinguishes missing login from insufficient privilege.
+
+### Likely Viva Questions & Answers
+1. **Q: Why do you store an HMAC hash of the OTP instead of the 6-digit OTP itself, and why use `secrets.randbelow` instead of `random.randint`?**
+   **A:** `random` uses a predictable Mersenne Twister PRNG, whereas `secrets` uses the OS cryptographic RNG (`CSPRNG`). Hashing with `hmac.compare_digest` ensures plaintext OTPs are never persisted and prevents timing side-channel comparisons.
+2. **Q: Why rotate the session key on login (`cycle_key()`) and restrict `?next=` redirects?**
+   **A:** Rotating the session key stops session fixation (where an attacker tricks a victim into using a known session ID before login). Validating `?next=` against `url_has_allowed_host_and_scheme` prevents open-redirect phishing after login.
+
+

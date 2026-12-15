@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Staff Portal — DineIQ{% endblock %}
+
+{% block topbar_badge %}
+<span class="context-badge context-badge--staff">{{ staff_user.get_role_display }}</span>
+{% endblock %}
+
+{% block content %}
+<section class="auth-card" aria-labelledby="staff-portal-heading">
+  <h1 id="staff-portal-heading" class="card-title">Signed in as {{ staff_user.username }}</h1>
+  <p class="card-subtitle">
+    Role: <strong>{{ staff_user.get_role_display }}</strong> · Active 12-hour staff session.
+  </p>
+
+  <div class="alert alert-info" role="status">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M5 12l5 5L20 7"/>
+    </svg>
+    <span>
+      Role authentication is active. Dedicated {{ staff_user.get_role_display }} dashboard unlocks in upcoming phases.
+    </span>
+  </div>
+
+  <div class="secondary-actions">
+    {% if staff_user.role == "admin" and staff_user.is_staff %}
+    <a class="btn btn-secondary" href="/admin/">Open Master Admin Database</a>
+    {% endif %}
+
+    <form method="post" action="/staff/logout/" data-loading-form>
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary" data-loading-label="Signing out...">Sign Out</button>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block footer_link %}
+<a class="text-link-btn" href="/">Back to Customer Home</a>
+{% endblock %}

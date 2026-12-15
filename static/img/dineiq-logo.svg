@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" role="img" aria-label="DineIQ Logo">
+  <rect width="40" height="40" rx="10" fill="#1F6F4A"/>
+  <path d="M13 9v9c0 2.2 1.6 4 3.6 4.3V31h1.8v-8.7C20.4 22 22 20.2 22 18V9h-1.8v6.5h-1.8V9h-1.8v6.5h-1.8V9H13z" fill="#FFFFFF"/>
+  <path d="M26.5 9c-2.2 1.8-3.2 4.7-2.8 8.3.2 1.8 1.2 3.3 2.5 4.1V31H28V9h-1.5z" fill="#E3A21A"/>
+</svg>
