@@ -1,0 +1,302 @@
+import uuid
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+
+from accounts.models import Customer, StaffUser
+from menu.models import MenuItem
+from menu.services.catalog import normalize_language
+from orders.models import Order, OrderItem
+from tables.models import TableSession
+
+MAX_LINES_PER_ORDER = 30
+MAX_QTY_PER_LINE = 20
+MAX_NOTE_LENGTH = 200
+
+
+class OrderingError(Exception):
+    """Expected ordering validation or state conflict error."""
+
+    def __init__(self, code: str, message: str, status: int = 400):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status = status
+
+
+def _item_display_name(menu_item: MenuItem, lang: str = "en") -> str:
+    translations = {t.language_code: t for t in menu_item.translations.all()}
+    chosen = translations.get(lang) or translations.get("en")
+    return chosen.name if chosen else f"Item #{menu_item.pk}"
+
+
+def serialize_order(
+    order: Order,
+    customer: Customer | None = None,
+    is_owner: bool = False,
+    lang: str = "en",
+) -> dict:
+    lang = normalize_language(lang)
+    items_data = []
+    subtotal = Decimal("0.00")
+    for oi in order.items.all():
+        line_total = oi.price_at_order * oi.quantity
+        if not oi.is_cancelled:
+            subtotal += line_total
+        items_data.append(
+            {
+                "id": oi.pk,
+                "menu_item_id": oi.menu_item_id,
+                "name": _item_display_name(oi.menu_item, lang=lang),
+                "quantity": oi.quantity,
+                "price_at_order": f"{oi.price_at_order:.2f}",
+                "line_total": f"{line_total:.2f}",
+                "note": oi.note,
+                "is_cancelled": oi.is_cancelled,
+                "cancel_reason": oi.cancel_reason,
+            }
+        )
+
+    can_cancel = (
+        order.status == Order.Status.AWAITING_KITCHEN
+        and customer is not None
+        and (is_owner or order.placed_by_id == customer.pk)
+    )
+    return {
+        "id": order.pk,
+        "order_type": order.order_type,
+        "status": order.status,
+        "status_label": order.get_status_display(),
+        "cancel_reason": order.cancel_reason,
+        "cancelled_by": order.cancelled_by,
+        "placed_by_name": order.placed_by.name or order.placed_by.phone_number,
+        "is_mine": customer is not None and order.placed_by_id == customer.pk,
+        "can_cancel": can_cancel,
+        "subtotal": f"{subtotal:.2f}",
+        "created_at": order.created_at.isoformat(),
+        "items": items_data,
+    }
+
+
+def place_order(
+    session: TableSession,
+    customer: Customer,
+    raw_items: list,
+    order_type: str,
+    client_request_id: str | uuid.UUID,
+    staff_user: StaffUser | None = None,
+) -> tuple[Order, bool]:
+    """
+    Create an Order atomically using server-side MenuItem prices & availability (BR-11..15, BR-22, T-03, T-04).
+    Returns (order, created).
+    """
+    try:
+        req_uuid = uuid.UUID(str(client_request_id))
+    except (ValueError, TypeError, AttributeError):
+        raise OrderingError("INVALID_REQUEST_ID", "Invalid client_request_id UUID.", status=400)
+
+    # BR-13 / T-04: idempotency check before state/cart validation
+    existing = (
+        Order.objects.prefetch_related("items__menu_item__translations")
+        .select_related("placed_by")
+        .filter(client_request_id=req_uuid)
+        .first()
+    )
+    if existing is not None:
+        if existing.session_id != session.id:
+            raise OrderingError(
+                "REQUEST_ID_CONFLICT",
+                "This request ID already belongs to a different session.",
+                status=409,
+            )
+        return existing, False
+
+    if session.status != TableSession.Status.ACTIVE:
+        raise OrderingError(
+            "SESSION_NOT_ACTIVE",
+            "New orders can only be placed while the session is active.",
+            status=409,
+        )
+
+    if session.table_id is None:
+        resolved_type = Order.OrderType.TAKEAWAY
+    else:
+        resolved_type = (order_type or Order.OrderType.DINE_IN).strip()
+        if resolved_type not in (Order.OrderType.DINE_IN, Order.OrderType.TAKEAWAY):
+            raise OrderingError("INVALID_ORDER_TYPE", "Order type must be dine_in or takeaway.", status=400)
+
+    if not isinstance(raw_items, list) or len(raw_items) == 0:
+        raise OrderingError("EMPTY_CART", "Add at least one dish before placing an order.", status=400)
+    if len(raw_items) > MAX_LINES_PER_ORDER:
+        raise OrderingError(
+            "TOO_MANY_LINES",
+            f"An order can contain at most {MAX_LINES_PER_ORDER} line items.",
+            status=400,
+        )
+
+    parsed_lines: list[tuple[int, int, str]] = []
+    for raw in raw_items:
+        if not isinstance(raw, dict):
+            raise OrderingError("INVALID_ITEM", "Each cart line must be an object.", status=400)
+        try:
+            item_id = int(raw.get("menu_item_id"))
+            qty = int(raw.get("quantity"))
+        except (TypeError, ValueError):
+            raise OrderingError("INVALID_ITEM", "Invalid menu item ID or quantity.", status=400)
+
+        if qty < 1 or qty > MAX_QTY_PER_LINE:
+            raise OrderingError(
+                "INVALID_QUANTITY",
+                f"Quantity per line must be between 1 and {MAX_QTY_PER_LINE}.",
+                status=400,
+            )
+        note = str(raw.get("note") or "").strip()
+        if len(note) > MAX_NOTE_LENGTH:
+            raise OrderingError(
+                "NOTE_TOO_LONG",
+                f"Cooking note must be {MAX_NOTE_LENGTH} characters or fewer.",
+                status=400,
+            )
+        parsed_lines.append((item_id, qty, note))
+
+    item_ids = list({line[0] for line in parsed_lines})
+
+    with transaction.atomic():
+        # Re-check idempotency inside transaction for simultaneous double-taps
+        existing_in_tx = (
+            Order.objects.prefetch_related("items__menu_item__translations")
+            .select_related("placed_by")
+            .filter(client_request_id=req_uuid)
+            .first()
+        )
+        if existing_in_tx is not None:
+            if existing_in_tx.session_id != session.id:
+                raise OrderingError("REQUEST_ID_CONFLICT", "Request ID belongs to another session.", status=409)
+            return existing_in_tx, False
+
+        menu_map = {
+            m.pk: m
+            for m in MenuItem.objects.prefetch_related("translations").filter(pk__in=item_ids)
+        }
+        missing = [str(mid) for mid in item_ids if mid not in menu_map]
+        if missing:
+            raise OrderingError("INVALID_ITEM", "One or more selected menu items do not exist.", status=400)
+
+        unavailable_names = [
+            _item_display_name(menu_map[mid], "en")
+            for mid in item_ids
+            if not menu_map[mid].is_available
+        ]
+        if unavailable_names:
+            raise OrderingError(
+                "ITEM_UNAVAILABLE",
+                f"Currently out of stock: {', '.join(unavailable_names)}. Remove unavailable items to continue.",
+                status=409,
+            )
+
+        try:
+            order = Order.objects.create(
+                session=session,
+                placed_by=customer,
+                placed_by_staff=staff_user,
+                order_type=resolved_type,
+                client_request_id=req_uuid,
+                status=Order.Status.AWAITING_KITCHEN,
+            )
+        except IntegrityError:
+            dup = Order.objects.filter(client_request_id=req_uuid).first()
+            if dup and dup.session_id == session.id:
+                return dup, False
+            raise OrderingError("REQUEST_ID_CONFLICT", "Duplicate client_request_id.", status=409)
+
+        order_items = [
+            OrderItem(
+                order=order,
+                menu_item=menu_map[mid],
+                quantity=qty,
+                price_at_order=menu_map[mid].price,  # T-03: always authoritative server price
+                note=note,
+            )
+            for mid, qty, note in parsed_lines
+        ]
+        OrderItem.objects.bulk_create(order_items)
+
+        order = (
+            Order.objects.prefetch_related("items__menu_item__translations")
+            .select_related("placed_by")
+            .get(pk=order.pk)
+        )
+        return order, True
+
+
+def cancel_customer_order(
+    order_id: int,
+    session: TableSession,
+    customer: Customer,
+    is_owner: bool,
+    reason: str = "",
+) -> Order:
+    """Cancel an awaiting_kitchen order per BR-16 (owner: any in session; member: own only)."""
+    order = Order.objects.filter(pk=order_id, session=session).first()
+    if order is None:
+        raise OrderingError("NOT_FOUND", "Order not found.", status=404)
+
+    if not is_owner and order.placed_by_id != customer.pk:
+        raise OrderingError("FORBIDDEN", "Table members can only cancel their own orders.", status=403)
+
+    clean_reason = (reason or "Cancelled by customer").strip()[:255]
+    changed = Order.objects.filter(
+        pk=order.pk,
+        status=Order.Status.AWAITING_KITCHEN,
+    ).update(
+        status=Order.Status.CANCELLED,
+        cancelled_by=Order.CancelledBy.CUSTOMER,
+        cancel_reason=clean_reason,
+    )
+    if not changed:
+        raise OrderingError(
+            "ORDER_ALREADY_HANDLED",
+            "This order has already been accepted or cancelled and cannot be cancelled now.",
+            status=409,
+        )
+
+    return (
+        Order.objects.prefetch_related("items__menu_item__translations")
+        .select_related("placed_by")
+        .get(pk=order.pk)
+    )
+
+
+def get_session_status_payload(
+    session: TableSession,
+    customer: Customer,
+    is_owner: bool,
+    lang: str = "en",
+) -> dict:
+    """Return full session + order timeline snapshot for customer polling (BR-50, section 10)."""
+    lang = normalize_language(lang)
+    orders_qs = (
+        session.orders.select_related("placed_by")
+        .prefetch_related("items__menu_item__translations")
+        .order_by("-created_at")
+    )
+    orders_data = [
+        serialize_order(o, customer=customer, is_owner=is_owner, lang=lang)
+        for o in orders_qs
+    ]
+    running_subtotal = sum(
+        (Decimal(o["subtotal"]) for o in orders_data if o["status"] != Order.Status.CANCELLED),
+        Decimal("0.00"),
+    )
+    is_verified = session.table_id is None or session.verified_by_id is not None
+
+    return {
+        "session_id": str(session.id),
+        "status": session.status,
+        "is_dine_in": session.table_id is not None,
+        "table_number": session.table.table_number if session.table_id else None,
+        "is_owner": is_owner,
+        "table_verified": is_verified,
+        "running_subtotal": f"{running_subtotal:.2f}",
+        "orders": orders_data,
+    }

@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Menu — DineIQ{% endblock %}
+
+{% block topbar_badge %}
+<div class="topbar-controls">
+  {% if session.table %}
+  <span class="context-badge">Table {{ session.table.table_number }} · Dine-In</span>
+  {% else %}
+  <span class="context-badge">Takeaway</span>
+  {% endif %}
+
+  <div class="lang-switch" role="group" aria-label="Menu language">
+    <a href="/menu/?lang=en" class="{% if lang == 'en' %}is-active{% endif %}">EN</a>
+    <a href="/menu/?lang=hi" class="{% if lang == 'hi' %}is-active{% endif %}">हिं</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block main_class %}menu-page-main{% endblock %}
+
+{% block content %}
+<div
+  id="dineiq-menu-app"
+  data-session-id="{{ session.id }}"
+  data-is-dine-in="{% if session.table %}true{% else %}false{% endif %}"
+  data-lang="{{ lang }}"
+>
+  {% if session.table and is_owner %}
+  <div class="join-code-box">
+    <div>
+      <span class="choice-title">Table Join Code</span>
+      <span class="choice-meta">Share with friends at your table &amp; show waiter</span>
+    </div>
+    <span class="join-code-digits">{{ session.join_code }}</span>
+  </div>
+  {% endif %}
+
+  <div id="table-verify-banner" class="status-banner" role="status" {% if not session.table or session.verified_by %}hidden{% endif %}>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <path d="M12 6v6l4 2"/>
+    </svg>
+    <span>Waiting for waiter to confirm your table.</span>
+  </div>
+
+  <div id="poll-connection-alert" class="alert alert-error" role="alert" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <path d="M12 8v4M12 16h.01"/>
+    </svg>
+    <span>Connection lost, retrying...</span>
+  </div>
+
+  <section class="ai-search-card" aria-label="AI Dish Finder">
+    <form id="ai-search-form" class="ai-search-form">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6F4A" stroke-width="2" aria-hidden="true">
+        <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/>
+      </svg>
+      <label class="skip-link" for="ai-search-input">Search dishes or ask AI</label>
+      <input
+        id="ai-search-input"
+        type="search"
+        class="ai-search-input"
+        placeholder="Ask AI: spicy veg starter under 200..."
+        maxlength="120"
+      >
+      <button type="submit" class="ai-find-btn">Find</button>
+    </form>
+
+    <div id="ai-results-panel" class="ai-results-panel" hidden>
+      <div class="ai-results-header">
+        <span id="ai-results-summary"></span>
+        <button type="button" id="ai-clear-btn" class="note-toggle-btn">Clear</button>
+      </div>
+      <div id="ai-results-list" class="cart-lines"></div>
+    </div>
+  </section>
+
+  <nav class="chip-bar" aria-label="Menu categories">
+    <button type="button" class="filter-chip is-active" data-filter-cat="all">All</button>
+    {% for sec in sections %}
+    <button type="button" class="filter-chip" data-filter-cat="{{ sec.id }}">{{ sec.name }}</button>
+    {% endfor %}
+    <button type="button" id="veg-only-btn" class="filter-chip" aria-pressed="false">Veg Only</button>
+  </nav>
+
+  {% if not sections %}
+  <div class="auth-card">
+    <h1 class="card-title">Menu is currently empty</h1>
+    <p class="card-subtitle">Please ask restaurant staff for assistance.</p>
+  </div>
+  {% else %}
+    {% for sec in sections %}
+    <section data-category-section data-category-id="{{ sec.id }}" aria-labelledby="cat-{{ sec.id }}">
+      <div class="section-header">
+        <h2 id="cat-{{ sec.id }}" class="section-title">{{ sec.name }}</h2>
+        <span class="section-count">{{ sec.items|length }} items</span>
+      </div>
+
+      <div class="dish-list">
+        {% for item in sec.items %}
+        <article
+          class="dish-card {% if not item.is_available %}is-unavailable{% endif %}"
+          data-item-card
+          data-item-id="{{ item.id }}"
+          data-food-type="{{ item.food_type }}"
+        >
+          <div class="dish-row">
+            <img
+              src="{{ item.image_url }}"
+              alt="{{ item.name }}"
+              width="88"
+              height="88"
+              loading="lazy"
+              class="dish-thumb"
+            >
+            <div class="dish-body">
+              <div class="dish-badges">
+                <span
+                  class="food-mark food-mark--{{ item.food_type }}"
+                  title="{{ item.food_type }}"
+                  aria-label="{{ item.food_type }}"
+                >
+                  <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
+                    {% if item.food_type == "non_veg" %}
+                    <polygon points="4,1 7,7 1,7" fill="#B3261E"/>
+                    {% elif item.food_type == "egg" %}
+                    <circle cx="4" cy="4" r="3" fill="#E3A21A"/>
+                    {% else %}
+                    <circle cx="4" cy="4" r="3" fill="#1F6F4A"/>
+                    {% endif %}
+                  </svg>
+                </span>
+
+                {% for tag in item.tags %}
+                <span class="tag-pill {% if tag == 'Bestseller' or tag == 'Chef Special' %}tag-pill--highlight{% endif %}">{{ tag }}</span>
+                {% endfor %}
+              </div>
+
+              <h3 class="dish-title">{{ item.name }}</h3>
+              {% if item.description %}
+              <p class="dish-desc">{{ item.description }}</p>
+              {% endif %}
+
+              <div class="dish-footer">
+                <span class="dish-price">₹{{ item.price }}</span>
+                {% if item.is_available %}
+                <div class="qty-control" data-qty-slot></div>
+                {% else %}
+                <span class="tag-pill">Out of stock</span>
+                {% endif %}
+              </div>
+
+              {% if item.is_available %}
+              <button type="button" class="note-toggle-btn" data-note-toggle>Add cooking note</button>
+              <div class="note-input-wrap" data-note-wrap hidden>
+                <label class="skip-link" for="note-{{ item.id }}">Cooking note for {{ item.name }}</label>
+                <input
+                  id="note-{{ item.id }}"
+                  type="text"
+                  maxlength="200"
+                  placeholder="e.g. Less spicy, no onion"
+                  class="note-input"
+                  data-note-input
+                >
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+  {% endif %}
+
+  <section class="orders-panel" aria-labelledby="orders-heading">
+    <div class="section-header">
+      <h2 id="orders-heading" class="section-title">Your Orders</h2>
+      <span class="section-count">Subtotal: <strong id="running-subtotal" class="tabular-nums">₹{{ initial_status.running_subtotal }}</strong></span>
+    </div>
+    <div id="orders-container"></div>
+  </section>
+</div>
+
+<div id="sticky-cart-bar" class="sticky-cart-bar" hidden>
+  <div>
+    <strong id="sticky-cart-summary" class="tabular-nums">0 items · ₹0.00</strong>
+  </div>
+  <button type="button" id="open-cart-btn" class="cart-review-btn">Review Cart →</button>
+</div>
+
+<div id="cart-sheet-backdrop" class="cart-sheet-backdrop" hidden>
+  <div class="cart-sheet" role="dialog" aria-modal="true" aria-labelledby="cart-sheet-title">
+    <div class="sheet-head">
+      <h2 id="cart-sheet-title" class="section-title">Review Your Order</h2>
+      <button type="button" id="close-cart-btn" class="sheet-close-btn" aria-label="Close cart">✕</button>
+    </div>
+
+    <div id="cart-error" class="alert alert-error" role="alert" hidden></div>
+    <div id="cart-lines" class="cart-lines"></div>
+
+    {% if session.table %}
+    <label class="parcel-check" for="parcel-checkbox">
+      <input type="checkbox" id="parcel-checkbox">
+      <span>Pack this order (Parcel — same table bill)</span>
+    </label>
+    {% endif %}
+
+    <button type="button" id="place-order-btn" class="btn btn-primary">Place Order</button>
+  </div>
+</div>
+
+{{ sections|json_script:"menu-sections-json" }}
+{{ initial_status|json_script:"initial-status-json" }}
+<script src="{% static 'js/menu-cart.js' %}" defer></script>
+{% endblock %}

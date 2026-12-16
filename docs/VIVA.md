@@ -71,5 +71,23 @@ Scanning `/menu/<table_uuid>/` or `/takeaway/` never creates a `TableSession` an
 2. **Q: Why does a dining session auto-close on table switch when it has zero active orders, yet block switching when orders exist?**
    **A:** Empty sessions are harmless accidental scans, so auto-closing frees the table cleanly; once orders exist, kitchen work or billing is involved, so blocking prevents accidental unpaid walkouts (`BR-10`).
 
+---
+
+## Phase 4: Bilingual Menu, Keyword AI Assistant, Cart & Idempotent Ordering
+
+### How It Works
+`menu/services/catalog.py` loads categories, items, tags, and translations (`hi` with automatic `en` fallback) in bulk using `prefetch_related` (no N+1 queries) and powers the rate-limited (10/min) keyword AI assistant (`BR-45`) over available items only. On checkout, `static/js/menu-cart.js` sends only item IDs, quantities, notes, `order_type` (`dine_in` or `takeaway` parcel per `BR-22`), and a per-cart UUID `client_request_id`. `orders/services/ordering.py` rejects orders if any item is unavailable (naming them per `BR-12`), snapshots authoritative server prices (`T-03`), deduplicates repeated `client_request_id` calls (`T-04`), and enforces owner-vs-member cancellation (`BR-16`). Live status updates run via 9-second `setTimeout` polling that pauses when the tab is hidden.
+
+### Why It Was Designed This Way
+- **Client sends IDs + `client_request_id`, never prices:** Prevents price-tampering in browser DevTools (`T-03`) and makes double-taps on slow restaurant Wi-Fi return the existing order safely instead of creating duplicates (`T-04`).
+- **Pure DOM `textContent` rendering + `setTimeout` polling:** Avoids XSS from cooking notes (`innerHTML` is never used) and prevents overlapping network calls on slow mobile connections (`setTimeout` schedules the next poll only after the current one completes).
+
+### Likely Viva Questions & Answers
+1. **Q: How does `client_request_id` prevent duplicate orders when a customer double-taps "Place Order"?**
+   **A:** The frontend generates a UUID once per cart edit and sends it with `POST /api/orders/`. `Order.client_request_id` has a database `UNIQUE` constraint; if the same session retries with that UUID, `place_order()` returns the existing order (`HTTP 200`) instead of inserting a second row, while rejecting reuse from a different session (`HTTP 409`).
+2. **Q: Why do you copy `MenuItem.price` into `OrderItem.price_at_order` when placing an order?**
+   **A:** Menu prices can change later; storing `price_at_order` snapshots the exact price the customer agreed to at order time so historical bills and GST invoices stay accurate.
+
+
 
 

@@ -6,7 +6,9 @@ from django.views.decorators.http import require_http_methods
 from accounts.decorators import customer_required, staff_role_required
 from accounts.models import StaffUser
 from accounts.responses import json_error, json_ok
+from menu.services.catalog import get_menu_sections, normalize_language
 from orders.services.expiry import expire_stale
+from orders.services.ordering import get_session_status_payload
 from tables.models import Table
 from tables.services.sessions import (
     SessionError,
@@ -145,13 +147,37 @@ def session_join_view(request):
 def menu_session_view(request):
     expire_stale()
     session, is_owner = get_participant_session(request, request.customer)
+    if session is None:
+        return render(
+            request,
+            "tables/session_active.html",
+            {
+                "customer": request.customer,
+                "session": None,
+                "is_owner": False,
+            },
+        )
+
+    raw_lang = request.GET.get("lang")
+    if raw_lang:
+        lang = normalize_language(raw_lang)
+        request.session["menu_lang"] = lang
+    else:
+        lang = normalize_language(request.session.get("menu_lang", "en"))
+
+    sections = get_menu_sections(lang=lang)
+    status_payload = get_session_status_payload(session, request.customer, is_owner, lang=lang)
+
     return render(
         request,
-        "tables/session_active.html",
+        "menu/menu.html",
         {
             "customer": request.customer,
             "session": session,
             "is_owner": is_owner,
+            "lang": lang,
+            "sections": sections,
+            "initial_status": status_payload,
         },
     )
 

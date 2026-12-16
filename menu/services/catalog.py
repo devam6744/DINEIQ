@@ -1,0 +1,189 @@
+import re
+from datetime import timedelta
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.cache import cache
+from django.templatetags.static import static
+from django.utils import timezone
+
+from menu.models import Category, MenuItem
+
+ASSISTANT_RATE_LIMIT = 10
+ASSISTANT_RATE_WINDOW_SECONDS = 60
+
+DEFAULT_CATEGORY_IMAGES = {
+    "starters": "img/dishes/starters.jpg",
+    "main course": "img/dishes/mains.jpg",
+    "breads & rice": "img/dishes/breads.jpg",
+    "beverages & desserts": "img/dishes/beverages.jpg",
+}
+
+
+class AssistantRateLimitError(Exception):
+    def __init__(self, retry_after: int = 60):
+        super().__init__("Too many assistant searches. Please wait a moment.")
+        self.code = "RATE_LIMITED"
+        self.message = f"Too many searches. Please try again in {retry_after} seconds."
+        self.status = 429
+
+
+def normalize_language(raw_lang: str | None) -> str:
+    supported = {code for code, _ in getattr(settings, "LANGUAGES", [("en", "English"), ("hi", "Hindi")])}
+    lang = (raw_lang or "en").strip().lower()
+    return lang if lang in supported else "en"
+
+
+def resolve_item_image_url(item: MenuItem) -> str:
+    if item.image:
+        return item.image.url
+    cat_key = item.category.name.strip().lower()
+    rel_path = DEFAULT_CATEGORY_IMAGES.get(cat_key, "img/dishes/mains.jpg")
+    return static(rel_path)
+
+
+def serialize_menu_item(item: MenuItem, lang: str = "en") -> dict:
+    translations = {t.language_code: t for t in item.translations.all()}
+    chosen = translations.get(lang) or translations.get("en")
+    name = chosen.name if chosen else f"Item #{item.pk}"
+    description = chosen.description if chosen else ""
+    tags = [mt.tag.name for mt in item.item_tags.all()]
+    return {
+        "id": item.pk,
+        "category_id": item.category_id,
+        "category_name": item.category.name,
+        "name": name,
+        "description": description,
+        "price": f"{item.price:.2f}",
+        "food_type": item.food_type,
+        "is_available": item.is_available,
+        "image_url": resolve_item_image_url(item),
+        "tags": tags,
+    }
+
+
+def get_menu_sections(lang: str = "en") -> list[dict]:
+    lang = normalize_language(lang)
+    categories = Category.objects.prefetch_related(
+        "items__category",
+        "items__translations",
+        "items__item_tags__tag",
+    ).order_by("id")
+
+    sections = []
+    for category in categories:
+        serialized_items = [
+            serialize_menu_item(item, lang=lang)
+            for item in category.items.all()
+        ]
+        if serialized_items:
+            sections.append(
+                {
+                    "id": category.pk,
+                    "name": category.name,
+                    "items": serialized_items,
+                }
+            )
+    return sections
+
+
+def _check_assistant_rate_limit(customer_id: int) -> None:
+    key = f"ai:rate:{customer_id}"
+    now = timezone.now()
+    record = cache.get(key)
+    if record is None:
+        window_end = now + timedelta(seconds=ASSISTANT_RATE_WINDOW_SECONDS)
+        cache.set(
+            key,
+            {"count": 1, "window_end": window_end.isoformat()},
+            timeout=ASSISTANT_RATE_WINDOW_SECONDS,
+        )
+        return
+
+    from datetime import datetime
+
+    window_end = datetime.fromisoformat(record["window_end"])
+    if window_end <= now:
+        window_end = now + timedelta(seconds=ASSISTANT_RATE_WINDOW_SECONDS)
+        cache.set(
+            key,
+            {"count": 1, "window_end": window_end.isoformat()},
+            timeout=ASSISTANT_RATE_WINDOW_SECONDS,
+        )
+        return
+
+    if record["count"] >= ASSISTANT_RATE_LIMIT:
+        retry_after = max(1, int((window_end - now).total_seconds()))
+        raise AssistantRateLimitError(retry_after=retry_after)
+
+    record["count"] += 1
+    ttl = max(1, int((window_end - now).total_seconds()))
+    cache.set(key, record, timeout=ttl)
+
+
+def search_assistant(customer, query: str, lang: str = "en") -> dict:
+    """
+    Keyword search over item names, descriptions, categories, and tags (BR-45).
+    Returns only currently available items and enforces 10 queries/min per customer.
+    """
+    _check_assistant_rate_limit(customer.pk)
+    lang = normalize_language(lang)
+    raw_query = (query or "").strip()
+    if not raw_query:
+        return {"source": "keyword", "summary": "Type a dish, ingredient, or tag (e.g. spicy, paneer, sweet).", "items": []}
+
+    # Optional price ceiling hint like "under 200" or "below 150"
+    max_price: Decimal | None = None
+    price_match = re.search(r"\b(?:under|below|less than)\s+(\d{2,5})\b", raw_query.lower())
+    if price_match:
+        max_price = Decimal(price_match.group(1))
+        cleaned = re.sub(r"\b(?:under|below|less than)\s+\d{2,5}\b", "", raw_query.lower()).strip()
+    else:
+        cleaned = raw_query.lower()
+
+    tokens = [tok for tok in re.findall(r"[\w\u0900-\u097F]+", cleaned) if tok not in {"food", "dish", "items", "item", "me"}]
+
+    available_items = (
+        MenuItem.objects.filter(is_available=True)
+        .select_related("category")
+        .prefetch_related("translations", "item_tags__tag")
+    )
+
+    scored: list[tuple[int, dict]] = []
+    for item in available_items:
+        if max_price is not None and item.price > max_price:
+            continue
+
+        all_names = " ".join(t.name.lower() for t in item.translations.all())
+        all_descs = " ".join(t.description.lower() for t in item.translations.all())
+        tag_text = " ".join(mt.tag.name.lower() for mt in item.item_tags.all())
+        cat_text = item.category.name.lower()
+        food_text = item.food_type.replace("_", " ").lower()
+
+        if not tokens and max_price is not None:
+            scored.append((1, serialize_menu_item(item, lang=lang)))
+            continue
+
+        score = 0
+        for tok in tokens:
+            if tok in all_names:
+                score += 5
+            if tok in tag_text:
+                score += 4
+            if tok in cat_text:
+                score += 3
+            if tok in all_descs:
+                score += 2
+            if tok == food_text or (tok == "veg" and item.food_type == MenuItem.FoodType.VEG):
+                score += 3
+        if score > 0:
+            scored.append((score, serialize_menu_item(item, lang=lang)))
+
+    scored.sort(key=lambda pair: (-pair[0], Decimal(pair[1]["price"]), pair[1]["id"]))
+    matches = [pair[1] for pair in scored[:8]]
+    summary = (
+        f"Found {len(matches)} available option{'s' if len(matches) != 1 else ''}."
+        if matches
+        else "No available dishes matched that search. Try 'paneer', 'spicy', 'tandoor', or 'sweet'."
+    )
+    return {"source": "keyword", "summary": summary, "items": matches}
