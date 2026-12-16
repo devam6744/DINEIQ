@@ -122,6 +122,7 @@ def customer_verify_view(request):
             "error_message": error_message,
             "info_message": info_message,
             "needs_new_otp": needs_new_otp,
+            "demo_otp_hint": settings.DEBUG and getattr(settings, "OTP_MODE", "").lower() == "demo",
         },
     )
 

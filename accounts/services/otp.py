@@ -90,6 +90,9 @@ def _deliver_otp(phone: str, code: str) -> None:
     if mode == "console":
         print(f"[DineIQ OTP] Phone: {mask_phone(phone)} | Code: {code} (valid 5 min)")
         return
+    if mode == "demo" and settings.DEBUG:
+        print(f"[DineIQ OTP DEMO] Phone: {mask_phone(phone)} | Code: {code} (valid 5 min)")
+        return
     # Future SMS gateway adapter goes here without changing callers.
     logger.warning("Unsupported OTP_MODE=%s configured; OTP not dispatched.", mode)
     raise OtpError(
@@ -127,7 +130,11 @@ def request_otp(raw_phone: str) -> OtpRequestResult:
         if window_end <= now:
             hourly_data = None
 
-    code = f"{secrets.randbelow(1_000_000):06d}"
+    mode = getattr(settings, "OTP_MODE", "console").lower()
+    if mode == "demo" and settings.DEBUG:
+        code = "123456"
+    else:
+        code = f"{secrets.randbelow(1_000_000):06d}"
     salt = secrets.token_hex(16)
     expires_at = now + timedelta(seconds=OTP_EXPIRY_SECONDS)
     cooldown_until = now + timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS)

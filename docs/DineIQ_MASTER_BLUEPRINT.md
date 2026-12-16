@@ -189,7 +189,7 @@ stateDiagram-v2
 
 ### Login and session
 - **BR-01** Login is compulsory. Only the landing and login pages work without a verified customer. There is no guest mode.
-- **BR-02** OTP: 6 random digits, stored hashed, expires in 5 min, max 3 wrong attempts, resend after 30 s, max 5 sends per hour per phone. `OTP_MODE=console` prints it in the server terminal. Never return an OTP in a response.
+- **BR-02** OTP: 6 random digits, stored hashed, expires in 5 min, max 3 wrong attempts, resend after 30 s, max 5 sends per hour per phone. `OTP_MODE=console` prints it in the server terminal. Never return an OTP in a response. (Temporary `OTP_MODE=demo` fixed code `123456` is allowed strictly when `DEBUG=True` for local testing and is disabled in production.)
 - **BR-03** Customer login lasts 30 days; staff login 12 hours. Rotate the session key on login.
 - **BR-04** A first-time customer must enter a name before continuing.
 - **BR-05** A TableSession is created only after verified login, never on QR scan alone.

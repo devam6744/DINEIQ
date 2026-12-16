@@ -29,6 +29,16 @@
     Sent to <strong class="tabular-nums">{{ masked_phone }}</strong>. Valid for 5 minutes.
   </p>
 
+  {% if demo_otp_hint %}
+  <div class="status-banner" role="status">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <path d="M12 8v4M12 16h.01"/>
+    </svg>
+    <span>Dev Testing Mode: Enter dummy OTP <strong>123456</strong> (disabled when DEBUG=False).</span>
+  </div>
+  {% endif %}
+
   <form method="post" action="/login/verify/" class="form-stack" data-loading-form novalidate>
     {% csrf_token %}
     <input type="hidden" name="action" value="verify">

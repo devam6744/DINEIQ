@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from django.core.cache import cache
 from django.http import HttpResponse
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -26,6 +26,7 @@ class OtpServiceTests(TestCase):
             with self.assertRaises(OtpError):
                 normalize_phone(bad)
 
+    @override_settings(OTP_MODE="console")
     def test_t01_otp_hashed_expiry_attempt_limit_and_resend_limits(self):
         from accounts.services.otp import OtpError, OtpRateLimitError, request_otp, verify_otp
 
@@ -98,6 +99,7 @@ class OtpServiceTests(TestCase):
                 verify_otp("9876543210", last_otp)
             self.assertEqual(exp_err.exception.code, "OTP_EXPIRED")
 
+    @override_settings(OTP_MODE="console")
     def test_otp_valid_verification_creates_then_reuses_customer(self):
         from accounts.models import Customer
         from accounts.services.otp import request_otp, verify_otp
@@ -116,6 +118,22 @@ class OtpServiceTests(TestCase):
         with self.assertRaises(Exception):
             verify_otp("9123456789", otp_code)
 
+    def test_demo_otp_mode_only_when_debug_true(self):
+        from accounts.services.otp import OtpError, request_otp, verify_otp
+
+        with override_settings(DEBUG=False, OTP_MODE="demo"):
+            with self.assertRaises(OtpError) as ctx:
+                request_otp("9123456780")
+            self.assertEqual(ctx.exception.code, "OTP_DELIVERY_UNAVAILABLE")
+
+        with override_settings(DEBUG=True, OTP_MODE="demo"):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                request_otp("9123456781")
+            customer, created = verify_otp("9123456781", "123456")
+            self.assertTrue(created)
+            self.assertEqual(customer.phone_number, "9123456781")
+
 
 class AuthFlowAndDecoratorsTests(TestCase):
     def setUp(self):
@@ -132,6 +150,7 @@ class AuthFlowAndDecoratorsTests(TestCase):
         self.assertEqual(resp.status_code, 302)
         self.assertIn("/login/", resp["Location"])
 
+    @override_settings(OTP_MODE="console")
     def test_br02_br03_br04_customer_otp_login_flow_session_rotation_and_expiry(self):
         from accounts.models import Customer
 
