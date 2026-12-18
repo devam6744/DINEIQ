@@ -88,6 +88,23 @@ Scanning `/menu/<table_uuid>/` or `/takeaway/` never creates a `TableSession` an
 2. **Q: Why do you copy `MenuItem.price` into `OrderItem.price_at_order` when placing an order?**
    **A:** Menu prices can change later; storing `price_at_order` snapshots the exact price the customer agreed to at order time so historical bills and GST invoices stay accurate.
 
+---
+
+## Phase 5: Kitchen Display System (KDS) & Stock Availability
+
+### How It Works
+`orders/views.py` guards `/kitchen/` and all `/api/kitchen/...` endpoints with `@staff_role_required("kitchen", "admin")`. `orders/services/kitchen.py` filters out unverified dine-in orders (`BR-14`), calls `expire_stale()` on feed reads, enforces conditional updates (`filter(pk=..., status=old).update(...)`) inside `transaction.atomic()` for `accept_order()`, `reject_order()`, `start_preparing()`, and `mark_ready()`, blocks `start_preparing()` on unpaid takeaway sessions (`BR-23`), updates ordered `ItemCombination` counts (`item_a_id < item_b_id`) with `F()` when an order is accepted (`BR-19`), allows per-item cancellation with mandatory reasons (`BR-17`), and lets kitchen staff toggle `MenuItem.is_available` live. `static/js/kitchen-kds.js` polls every 8 seconds, seeds `seenKeys` on first load to avoid sound floods, and renders cards safely with `textContent`.
+
+### Why It Was Designed This Way
+- **Conditional updates instead of `select_for_update()` (`T-10`):** SQLite ignores `SELECT ... FOR UPDATE`, so filtering on the expected old status and checking the updated row count guarantees two kitchen screens clicking "Accept" at once cannot both succeed; the second gets HTTP `409 Conflict`.
+- **Canonical pair ordering (`item_a_id < item_b_id`) for `ItemCombination`:** Prevents duplicate inverse pairs (`(A, B)` vs `(B, A)`) and keeps recommendation statistics accurate with atomic `F("count") + 1` increments.
+
+### Likely Viva Questions & Answers
+1. **Q: Why does an accepted takeaway order show "Locked Until Paid" instead of "Start Preparing"?**
+   **A:** Blueprint `BR-23` enforces a Pay-First workflow for takeaway: the kitchen accepts the order first (blocking stale/unaccepted stock), the customer pays, and only when `session.status == "paid"` does `start_preparing()` allow preparation.
+2. **Q: Why does `accept_order()` check row count after `Order.objects.filter(...).update(...)` before incrementing `ItemCombination`?**
+   **A:** Because in a race condition where two kitchen staff click Accept simultaneously, only the single transaction where `.update()` returns `1` proceeds to update `ItemCombination`, ensuring co-occurrence counts are never double-counted (`T-10`, `BR-19`).
+
 
 
 

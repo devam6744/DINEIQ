@@ -46,9 +46,9 @@ def logout_staff(request) -> None:
 
 
 def get_staff_home_url(user: StaffUser) -> str:
-    """Return landing route for staff role (points to portal until role panels are built)."""
+    """Return landing route for staff role."""
     if user.role == StaffUser.Role.KITCHEN:
-        return "/staff/"
+        return "/kitchen/"
     if user.role == StaffUser.Role.WAITER:
         return "/staff/"
     if user.role == StaffUser.Role.ADMIN:

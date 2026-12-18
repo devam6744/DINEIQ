@@ -1141,6 +1141,385 @@ a:hover {
   cursor: pointer;
 }
 
+/* Phase 5 Kitchen KDS Dashboard (Stitch landscape style) */
+.kds-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-steel);
+}
+
+.kds-topbar {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  padding: 12px 20px;
+}
+
+.kds-topbar-inner {
+  max-width: 1380px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.kds-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.kds-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-leaf);
+}
+
+.kds-live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-leaf);
+}
+
+.kds-live-pill.is-error {
+  color: var(--color-chilli);
+}
+.kds-live-pill.is-error .kds-live-dot {
+  background: var(--color-chilli);
+}
+
+.kds-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.kds-tab-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: none;
+  border-bottom: 2.5px solid transparent;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kds-tab-btn.is-active {
+  color: var(--color-leaf);
+  border-bottom-color: var(--color-leaf);
+}
+
+.kds-actions-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kds-tool-btn {
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.kds-tool-btn.is-on {
+  background: var(--color-leaf-soft);
+  border-color: var(--color-leaf);
+  color: var(--color-leaf);
+}
+
+.kds-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.kds-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.kds-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kds-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.kds-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.kds-dot--leaf { background: var(--color-leaf); }
+.kds-dot--turmeric { background: var(--color-turmeric); }
+.kds-dot--chilli { background: var(--color-chilli); }
+
+.kds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.kds-card {
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: 0 2px 10px rgba(23, 32, 28, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kds-card.is-urgent {
+  border-color: var(--color-chilli);
+}
+
+.kds-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kds-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.kds-badge--dine_in {
+  background: var(--color-leaf);
+  color: #FFFFFF;
+}
+
+.kds-badge--parcel,
+.kds-badge--takeaway {
+  background: var(--color-turmeric);
+  color: var(--color-ink);
+}
+
+.kds-age-badge {
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--color-steel);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.kds-age-badge.is-urgent {
+  background: var(--color-chilli-soft);
+  color: var(--color-chilli);
+}
+
+.kds-ticket-title {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.kds-note-highlight {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-turmeric-soft);
+  border-left: 4px solid var(--color-turmeric);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.kds-items-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.kds-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-steel);
+}
+
+.kds-item-name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.kds-item-row.is-cancelled .kds-item-name {
+  text-decoration: line-through;
+  color: var(--color-ink-muted);
+}
+
+.kds-item-cancel-tag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-chilli);
+  background: var(--color-chilli-soft);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kds-item-cancel-btn {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-chilli);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kds-item-cancel-btn:hover {
+  background: var(--color-chilli-soft);
+}
+
+.kds-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.kds-card-actions .btn {
+  flex: 1;
+}
+
+.kds-reject-btn {
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-chilli);
+  background: var(--color-surface);
+  color: var(--color-chilli);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kds-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(23, 32, 28, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 80;
+}
+
+.kds-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 86dvh;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: 0 12px 32px rgba(23, 32, 28, 0.25);
+}
+
+.kds-stock-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.kds-stock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.kds-stock-toggle {
+  min-height: 40px;
+  min-width: 112px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kds-stock-toggle.is-in {
+  background: var(--color-leaf-soft);
+  color: var(--color-leaf);
+  border-color: var(--color-leaf);
+}
+
+.kds-stock-toggle.is-out {
+  background: var(--color-chilli);
+  color: #FFFFFF;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

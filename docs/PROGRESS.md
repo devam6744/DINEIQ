@@ -1,7 +1,7 @@
 # DineIQ — Implementation Progress
 
-**Current Phase:** Phase 4 (Menu, Languages, Cart, Order Placement, Keyword Assistant) — Completed
-**Next Phase:** Phase 5 (Kitchen Panel) — Awaiting owner approval
+**Current Phase:** Phase 5 (Kitchen Panel) — Completed
+**Next Phase:** Phase 6 (Waiter Panel) — Awaiting owner approval
 
 ## Decisions Made
 - **Waiter-assisted billing (BR-27 / BR-44):** Approved Option B. Waiter/Admin may request/generate a bill (`redeem_points=False` locked) **only** for waiter-assisted sessions where `placed_by_staff` is set on an order; normal phone sessions remain strictly owner-only per Blueprint Section 4.
@@ -21,10 +21,15 @@
   - `orders/services/ordering.py`: `place_order()` (server-side `MenuItem.price` & `is_available`, `client_request_id` UUID idempotency + cross-session conflict guard, qty 1–20 / ≤ 30 lines / note ≤ 200 chars, dine-in Parcel option `BR-22`, active-session gate), `cancel_customer_order()` (`awaiting_kitchen` only, owner any / member own), `get_session_status_payload()`.
   - Routes & Stitch UI: `/menu/`, `/api/assistant/`, `/api/orders/`, `/api/orders/<id>/cancel/`, `/api/sessions/<id>/status/`, `static/js/menu-cart.js` (9s `setTimeout` polling pausing when hidden, `textContent`-only DOM rendering, sticky cart bar & bottom sheet), `templates/menu/menu.html`.
   - Tests: `tests/test_phase4_ordering.py` (`T-03`, `T-04`, `BR-11`–`BR-16`, `BR-22`, `BR-45`, IDOR 404) — full suite (26 tests) passing; verified at `360x800` in live browser.
+- **Phase 5 (Kitchen Panel / KDS):**
+  - `orders/services/kitchen.py`: `get_kitchen_feed_payload()` (calls `expire_stale()`, filters out unverified dine-in sessions per `BR-14`), `accept_order()` (conditional update `awaiting_kitchen -> accepted` + `ItemCombination` pair increments with `F()` per `BR-19`), `reject_order()` (mandatory reason, reverts `bill_requested` session to `active`), `start_preparing()` (blocks unpaid takeaway sessions per `BR-23` / `T-09`), `mark_ready()`, `cancel_order_item()` (mandatory reason, blocks paid takeaway per `BR-25`, cancels order if no uncancelled items remain per `BR-17`), and `toggle_menu_item_availability()`.
+  - `accounts/services/auth.py`: updated `get_staff_home_url()` to route kitchen staff to `/kitchen/`.
+  - Routes & Stitch KDS UI: `/kitchen/` and `/api/kitchen/...` endpoints guarded by `@staff_role_required("kitchen", "admin")`, `templates/orders/kitchen_panel.html`, `static/js/kitchen-kds.js` (filter tabs with live counts, `Enable Alerts` sound/title toggle seeded on load, mandatory reason modal, `Stock / Menu` availability drawer, 8s polling, `textContent` rendering), and responsive KDS styles in `static/css/dineiq.css`.
+  - Tests & browser check: `tests/test_phase5_kitchen.py` (`BR-14`, `BR-17`, `BR-18`, `BR-19`, `BR-23`, `BR-25`, `T-09`, `T-10`, `T-13`, permissions) passing and verified in headless browser at `1280x800` and `360x800`.
 
 ## Pending
-- Phase 5: Kitchen Panel (`/kitchen/`, `/api/kitchen/orders/`, `accept`/`reject`/`preparing`/`ready`, item cancel, availability toggle, `ItemCombination` updates, sound/badge alerts, `BR-17`–`BR-19`, `BR-23`, `BR-26`, `T-09`, `T-10`, `T-13`).
-- Phases 6–11 per Blueprint Section 14 (including removing temporary `DEBUG` quick-access and `OTP_MODE=demo` in Phase 11).
+- Phase 6: Waiter Panel (`/waiter/`, table verification `BR-14`, table-verified kitchen unlock, call waiter / issue queue, waiter-assisted ordering & bill request per approved Option B, `ready -> served` transitions).
+- Phases 7–11 per Blueprint Section 14 (including removing temporary `DEBUG` quick-access and `OTP_MODE=demo` in Phase 11).
 
 ## Known Issues / Notes
 - `WeasyPrint` runtime GTK/Pango availability on Windows will be verified in Phase 7 (HTML fallback covers failures per BR-37).
