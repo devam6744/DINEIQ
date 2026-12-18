@@ -1525,3 +1525,320 @@ a:hover {
     transition: none !important;
   }
 }
+
+/* =========================================================
+   Phase 6 — Waiter Floor Queue & Assisted Order (Stitch UI)
+   ========================================================= */
+.waiter-shell {
+  min-height: 100dvh;
+  background: var(--color-steel);
+  display: flex;
+  flex-direction: column;
+}
+
+.waiter-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.waiter-topbar-inner {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.waiter-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.waiter-brand-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.waiter-brand-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.waiter-brand-sub {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+.waiter-status-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.waiter-icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.waiter-toolbar-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.waiter-alerts-btn,
+.waiter-assist-cta {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+  font-size: 0.875rem;
+}
+
+.waiter-filters-wrap {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.waiter-chip-bar {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 10px 16px;
+}
+
+.waiter-main {
+  flex: 1;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 14px 16px 32px;
+}
+
+.waiter-assist-main {
+  padding-bottom: 104px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.waiter-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.waiter-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  padding: 14px;
+  box-shadow: 0 2px 8px rgba(23, 32, 28, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.waiter-card--verify {
+  border-left-color: var(--color-chilli);
+}
+
+.waiter-card--serve,
+.waiter-card--table-active {
+  border-left-color: var(--color-leaf);
+}
+
+.waiter-card--service {
+  border-left-color: var(--color-turmeric);
+}
+
+.waiter-card--cash {
+  border-left-color: var(--color-ink);
+}
+
+.waiter-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.waiter-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.waiter-badge--chilli {
+  background: var(--color-chilli-soft);
+  color: var(--color-chilli);
+}
+
+.waiter-badge--leaf {
+  background: var(--color-leaf-soft);
+  color: var(--color-leaf);
+}
+
+.waiter-badge--turmeric {
+  background: var(--color-turmeric-soft);
+  color: var(--color-ink);
+}
+
+.waiter-badge--steel {
+  background: var(--color-steel);
+  color: var(--color-ink);
+}
+
+.waiter-time {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+.waiter-time.is-urgent {
+  color: var(--color-chilli);
+  font-weight: 700;
+}
+
+.waiter-card-title {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.waiter-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-steel);
+}
+
+.waiter-code-digits {
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-leaf);
+}
+
+.waiter-preview-box {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: #F8FAF9;
+  border: 1px solid var(--color-border);
+  font-size: 0.875rem;
+  color: var(--color-ink);
+}
+
+.waiter-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.waiter-card-actions .btn,
+.waiter-card-actions .kds-reject-btn {
+  flex: 1;
+  min-height: 44px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.waiter-back-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.waiter-assist-card {
+  max-width: none;
+  width: 100%;
+}
+
+.waiter-mode-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.waiter-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.waiter-checkbox-row input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-leaf);
+}
+
+.waiter-assist-menu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.waiter-assist-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.waiter-assist-dish {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-steel);
+}
+
+.waiter-assist-dish-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.waiter-assist-note {
+  margin-top: 4px;
+  padding: 6px 10px;
+  font-size: 0.875rem;
+}

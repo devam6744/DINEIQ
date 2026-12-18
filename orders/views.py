@@ -24,8 +24,19 @@ from orders.services.ordering import (
     place_order,
     serialize_order,
 )
-from tables.models import TableSession
-from tables.services.sessions import get_participant_session
+from orders.services.waiter import (
+    WaiterError,
+    acknowledge_complaint,
+    get_waiter_feed_payload,
+    mark_order_served,
+    place_assisted_order,
+    reject_table_session,
+    resolve_complaint,
+    verify_table_session,
+)
+from menu.services.catalog import get_menu_sections
+from tables.models import Table, TableSession
+from tables.services.sessions import OPEN_SESSION_STATUSES, get_participant_session
 
 
 @customer_required(api=True)
@@ -222,3 +233,166 @@ def api_kitchen_toggle_availability_view(request, menu_item_id: int):
     except KitchenError as exc:
         return json_error(exc.code, exc.message, status=exc.status)
     return json_ok(res)
+
+
+@staff_role_required(StaffUser.Role.WAITER, StaffUser.Role.ADMIN)
+@require_http_methods(["GET"])
+def waiter_panel_view(request):
+    initial_feed = get_waiter_feed_payload()
+    return render(
+        request,
+        "orders/waiter_panel.html",
+        {
+            "staff_user": request.user,
+            "initial_feed": initial_feed,
+        },
+    )
+
+
+@staff_role_required(StaffUser.Role.WAITER, StaffUser.Role.ADMIN, api=True)
+@require_http_methods(["GET"])
+def api_waiter_feed_view(request):
+    return json_ok(get_waiter_feed_payload())
+
+
+@staff_role_required(StaffUser.Role.WAITER, StaffUser.Role.ADMIN, api=True)
+@require_http_methods(["POST"])
+def api_waiter_verify_session_view(request, session_id):
+    try:
+        session = verify_table_session(session_id, request.user)
+    except WaiterError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok(
+        {
+            "session_id": str(session.id),
+            "verified_by": request.user.username,
+        }
+    )
+
+
+@staff_role_required(StaffUser.Role.WAITER, StaffUser.Role.ADMIN, api=True)
+@require_http_methods(["POST"])
+def api_waiter_reject_session_view(request, session_id):
+    reason, err = _parse_reason(request)
+    if err is not None:
+        return err
+    try:
+        session = reject_table_session(session_id, request.user, reason or "")
+    except WaiterError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok({"session_id": str(session.id), "status": session.status})
+
+
+@staff_role_required(StaffUser.Role.WAITER, StaffUser.Role.ADMIN, api=True)
+@require_http_methods(["POST"])
+def api_waiter_mark_served_view(request, order_id: int):
+    try:
+        order = mark_order_served(order_id, request.user)
+    except WaiterError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok({"order_id": order.pk, "status": order.status})
+
+
+@staff_role_required(StaffUser.Role.WAITER, StaffUser.Role.ADMIN, api=True)
+@require_http_methods(["POST"])
+def api_waiter_acknowledge_complaint_view(request, complaint_id: int):
+    try:
+        comp = acknowledge_complaint(complaint_id, request.user)
+    except WaiterError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok({"complaint_id": comp.pk, "status": comp.status})
+
+
+@staff_role_required(StaffUser.Role.WAITER, StaffUser.Role.ADMIN, api=True)
+@require_http_methods(["POST"])
+def api_waiter_resolve_complaint_view(request, complaint_id: int):
+    note = ""
+    if request.content_type and "application/json" in request.content_type:
+        try:
+            payload = json.loads(request.body.decode("utf-8") or "{}")
+            if not isinstance(payload, dict):
+                return json_error("INVALID_JSON", "JSON object required.", status=400)
+            note = str(payload.get("resolution_note") or payload.get("reason") or "")
+        except (ValueError, UnicodeDecodeError):
+            return json_error("INVALID_JSON", "Invalid JSON payload.", status=400)
+    else:
+        note = str(request.POST.get("resolution_note") or request.POST.get("reason") or "")
+
+    try:
+        comp = resolve_complaint(complaint_id, request.user, note)
+    except WaiterError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok({"complaint_id": comp.pk, "status": comp.status})
+
+
+@staff_role_required(StaffUser.Role.WAITER, StaffUser.Role.ADMIN)
+@require_http_methods(["GET", "POST"])
+def waiter_assist_view(request):
+    if request.method == "GET":
+        sections = get_menu_sections("en")
+        open_sessions = {
+            s.table_id: s
+            for s in TableSession.objects.filter(
+                table__isnull=False,
+                status__in=OPEN_SESSION_STATUSES,
+            ).select_related("customer")
+        }
+        tables_list = [
+            {
+                "id": str(t.id),
+                "table_number": t.table_number,
+                "occupied": t.pk in open_sessions,
+                "customer_name": (
+                    open_sessions[t.pk].customer.name or open_sessions[t.pk].customer.phone_number
+                    if t.pk in open_sessions
+                    else ""
+                ),
+                "customer_phone": (
+                    open_sessions[t.pk].customer.phone_number
+                    if t.pk in open_sessions
+                    else ""
+                ),
+            }
+            for t in Table.objects.order_by("table_number")
+        ]
+        selected_table_id = str(request.GET.get("table") or "")
+        return render(
+            request,
+            "orders/waiter_assist.html",
+            {
+                "staff_user": request.user,
+                "sections": sections,
+                "tables": tables_list,
+                "selected_table_id": selected_table_id,
+            },
+        )
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except (ValueError, UnicodeDecodeError):
+        return json_error("INVALID_JSON", "Invalid JSON payload.", status=400)
+    if not isinstance(payload, dict):
+        return json_error("INVALID_JSON", "JSON object required.", status=400)
+
+    try:
+        session, order, created = place_assisted_order(
+            staff_user=request.user,
+            raw_phone=str(payload.get("phone_number") or ""),
+            customer_name=str(payload.get("customer_name") or ""),
+            mode=str(payload.get("mode") or "dine_in"),
+            table_id=payload.get("table_id"),
+            raw_items=payload.get("items"),
+            order_type=str(payload.get("order_type") or payload.get("mode") or "dine_in"),
+            client_request_id=str(payload.get("client_request_id") or ""),
+        )
+    except WaiterError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+
+    return json_ok(
+        {
+            "session_id": str(session.id),
+            "join_code": session.join_code,
+            "order": serialize_order(order, customer=session.customer, is_owner=True, lang="en"),
+        },
+        status=201 if created else 200,
+    )
