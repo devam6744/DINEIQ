@@ -1,0 +1,136 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Assisted Order — DineIQ Waiter</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/dineiq-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/dineiq.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#assist-main">Skip to assisted order form</a>
+  <div id="waiter-assist-app" class="waiter-shell">
+    <header class="waiter-topbar">
+      <div class="waiter-topbar-inner">
+        <div class="waiter-brand-row">
+          <a href="/waiter/" class="btn btn-secondary waiter-back-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            <span>Floor Queue</span>
+          </a>
+          <span class="tag-pill">Assisted Order</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="assist-main" class="waiter-main waiter-assist-main">
+      <div id="assist-error" class="alert alert-error" role="alert" hidden></div>
+      <div id="assist-success" class="alert alert-success" role="status" hidden></div>
+
+      <section class="auth-card waiter-assist-card">
+        <h1 class="card-title">Guest Details &amp; Seating</h1>
+        <p class="card-subtitle">Dine-in assisted sessions are verified automatically for kitchen. No points redemption.</p>
+
+        <div class="auth-form">
+          <div>
+            <label class="field-label" for="assist-phone">Customer Mobile Number</label>
+            <input id="assist-phone" type="tel" inputmode="numeric" maxlength="10" class="field-input" placeholder="10-digit phone number" required>
+          </div>
+
+          <div>
+            <label class="field-label" for="assist-name">Customer Name</label>
+            <input id="assist-name" type="text" maxlength="80" class="field-input" placeholder="Full name" required>
+          </div>
+
+          <div>
+            <span class="field-label">Order Mode</span>
+            <div class="waiter-mode-group" role="group" aria-label="Assisted order mode">
+              <button type="button" class="filter-chip is-active" data-assist-mode="dine_in">Dine-In Table</button>
+              <button type="button" class="filter-chip" data-assist-mode="takeaway">Takeaway</button>
+            </div>
+          </div>
+
+          <div id="assist-table-wrap">
+            <label class="field-label" for="assist-table">Select Table</label>
+            <select id="assist-table" class="field-input">
+              <option value="">-- Choose a table --</option>
+              {% for t in tables %}
+              <option
+                value="{{ t.id }}"
+                data-phone="{{ t.customer_phone }}"
+                data-name="{{ t.customer_name }}"
+                {% if selected_table_id == t.id %}selected{% endif %}
+              >
+                Table {{ t.table_number }}{% if t.occupied %} (Occupied by {{ t.customer_name }}){% else %} (Free){% endif %}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <label id="assist-parcel-wrap" class="waiter-checkbox-row">
+            <input id="assist-parcel" type="checkbox">
+            <span>Pack this order as Parcel (takeaway items on dine-in bill)</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="auth-card waiter-assist-card">
+        <div class="waiter-assist-menu-head">
+          <h2 class="card-title">Select Dishes</h2>
+          <input id="assist-search" type="search" class="field-input" placeholder="Search available dishes...">
+        </div>
+
+        <div id="assist-menu-list" class="waiter-assist-menu">
+          {% for sec in sections %}
+            {% for item in sec.items %}
+              {% if item.is_available %}
+              <div
+                class="waiter-assist-dish"
+                data-assist-dish
+                data-id="{{ item.id }}"
+                data-name="{{ item.name }}"
+                data-price="{{ item.price }}"
+                data-search="{{ item.name|lower }} {{ sec.name|lower }}"
+              >
+                <div class="waiter-assist-dish-info">
+                  <strong>{{ item.name }}</strong>
+                  <span class="field-helper">{{ sec.name }} · ₹{{ item.price }}</span>
+                  <input
+                    type="text"
+                    class="field-input waiter-assist-note"
+                    maxlength="200"
+                    placeholder="Kitchen note (optional)"
+                    data-assist-note="{{ item.id }}"
+                    hidden
+                  >
+                </div>
+                <div class="qty-stepper">
+                  <button type="button" class="qty-btn" data-assist-dec="{{ item.id }}" aria-label="Decrease {{ item.name }}">-</button>
+                  <span class="qty-count" data-assist-qty="{{ item.id }}">0</span>
+                  <button type="button" class="qty-btn" data-assist-inc="{{ item.id }}" aria-label="Increase {{ item.name }}">+</button>
+                </div>
+              </div>
+              {% endif %}
+            {% endfor %}
+          {% endfor %}
+        </div>
+      </section>
+    </main>
+
+    <div class="sticky-cart-bar">
+      <div class="sticky-cart-info">
+        <strong id="assist-summary-count">0 items</strong>
+        <span id="assist-summary-total">₹0.00</span>
+      </div>
+      <button type="button" id="assist-submit-btn" class="btn btn-primary" disabled>
+        Place Assisted Order
+      </button>
+    </div>
+  </div>
+
+  <script src="{% static 'js/waiter-assist.js' %}" defer></script>
+</body>
+</html>

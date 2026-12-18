@@ -105,6 +105,23 @@ Scanning `/menu/<table_uuid>/` or `/takeaway/` never creates a `TableSession` an
 2. **Q: Why does `accept_order()` check row count after `Order.objects.filter(...).update(...)` before incrementing `ItemCombination`?**
    **A:** Because in a race condition where two kitchen staff click Accept simultaneously, only the single transaction where `.update()` returns `1` proceeds to update `ItemCombination`, ensuring co-occurrence counts are never double-counted (`T-10`, `BR-19`).
 
+---
+
+## Phase 6: Waiter Floor Queue, Table Verification & Assisted Orders
+
+### How It Works
+`orders/views.py` guards `/waiter/`, `/waiter/assist/`, and `/api/waiter/...` with `@staff_role_required("waiter", "admin")`. `orders/services/waiter.py` runs `expire_stale()` on every feed read and surfaces a priority queue: unverified dine-in sessions first (`is_urgent` after 3 minutes per `BR-51`), kitchen `ready` orders to serve or hand over, open/acknowledged service requests and complaints (`BR-42`, `BR-43`), pending cash bills, and occupied/free table summaries connected to `force_close_session()`. Waiter-assisted orders (`BR-44`) validate the customer phone and name, open/verify a session inside `transaction.atomic()`, and reuse `place_order(..., staff_user=waiter)` so assisted dine-in orders reach the kitchen immediately (`BR-50`).
+
+### Why It Was Designed This Way
+- **Join-code table verification instead of auto-approval (`BR-50`, `BR-51`):** Prevents someone with a saved photo of a static table QR code from sending fake orders to the kitchen from outside the restaurant; the waiter physically verifies the 4-digit join code at the table once per session.
+- **Reusing `force_close_session()` and `place_order()`:** Keeps session closure, order cancellation, price snapshotting, and `client_request_id` idempotency in one authoritative service path without duplicating state-machine logic.
+
+### Likely Viva Questions & Answers
+1. **Q: What happens when a waiter taps Reject on a fraudulent or empty table verification?**
+   **A:** `reject_table_session()` requires a non-empty reason (`HTTP 400` if blank), delegates inside `transaction.atomic()` to `force_close_session()`, marks the session `closed`, cancels all unserved orders (`cancelled_by="staff"`), and sets `Table.is_active_session = False` so real guests can scan immediately (`T-20`).
+2. **Q: Why does a waiter have to Acknowledge a complaint before Resolving it, while an Admin can resolve directly from Open?**
+   **A:** Blueprint Section 6.3 enforces `open -> acknowledged -> resolved` for waiter accountability (letting the customer see someone accepted responsibility) while allowing admins to resolve escalated issues directly (`BR-43`).
+
 
 
 

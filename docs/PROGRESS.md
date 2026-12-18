@@ -1,7 +1,7 @@
 # DineIQ — Implementation Progress
 
-**Current Phase:** Phase 5 (Kitchen Panel) — Completed
-**Next Phase:** Phase 6 (Waiter Panel) — Awaiting owner approval
+**Current Phase:** Phase 6 (Waiter Panel, Alerts, Assisted Order, Table Verification) — Completed
+**Next Phase:** Phase 7 (Billing, Mock & Razorpay Payments, Loyalty, PDF Invoice) — Awaiting owner approval
 
 ## Decisions Made
 - **Waiter-assisted billing (BR-27 / BR-44):** Approved Option B. Waiter/Admin may request/generate a bill (`redeem_points=False` locked) **only** for waiter-assisted sessions where `placed_by_staff` is set on an order; normal phone sessions remain strictly owner-only per Blueprint Section 4.
@@ -26,10 +26,15 @@
   - `accounts/services/auth.py`: updated `get_staff_home_url()` to route kitchen staff to `/kitchen/`.
   - Routes & Stitch KDS UI: `/kitchen/` and `/api/kitchen/...` endpoints guarded by `@staff_role_required("kitchen", "admin")`, `templates/orders/kitchen_panel.html`, `static/js/kitchen-kds.js` (filter tabs with live counts, `Enable Alerts` sound/title toggle seeded on load, mandatory reason modal, `Stock / Menu` availability drawer, 8s polling, `textContent` rendering), and responsive KDS styles in `static/css/dineiq.css`.
   - Tests & browser check: `tests/test_phase5_kitchen.py` (`BR-14`, `BR-17`, `BR-18`, `BR-19`, `BR-23`, `BR-25`, `T-09`, `T-10`, `T-13`, permissions) passing and verified in headless browser at `1280x800` and `360x800`.
+- **Phase 6 (Waiter Panel, Alerts, Assisted Order, Table Verification):**
+  - `orders/services/waiter.py`: `get_waiter_feed_payload()` (calls `expire_stale()`, prioritizes unverified tables with urgent `>= 3 min` flags, ready orders to serve/pick up, open/acknowledged complaints & Call Waiter requests, and live Table summary), `verify_table_session()` (`BR-50`, `T-19` conditional update), `reject_table_session()` (`BR-51`, `T-20` delegating to `force_close_session`), `mark_order_served()`, `place_assisted_order()` (`BR-44`, reuses `normalize_phone`, `start_dinein_session`/`start_takeaway_session`, and `place_order(..., staff_user=waiter)` with auto-verification), `acknowledge_complaint()`, and `resolve_complaint()` (`BR-43`, Section 6.3).
+  - `accounts/services/auth.py`: updated `get_staff_home_url()` to route waiter staff to `/waiter/`.
+  - Routes & Stitch UI: `/waiter/`, `/api/waiter/feed/`, `/waiter/assist/`, `/api/waiter/sessions/<id>/{verify,reject}/`, `/api/waiter/orders/<id>/served/`, `/api/waiter/complaints/<id>/{acknowledge,resolve}/`, plus wired existing `/api/waiter/sessions/<id>/close/` in Tables tab; `templates/orders/waiter_panel.html`, `templates/orders/waiter_assist.html`, `static/js/waiter-panel.js`, `static/js/waiter-assist.js`, and mobile-first Stitch styles in `static/css/dineiq.css`.
+  - Tests & browser check: `tests/test_phase6_waiter.py` (`T-19`, `T-20`, `BR-43`, `BR-44`, `BR-50`, `BR-51`, permissions, `ready -> served`) passing and verified in live browser at `360x800` and `1280x800`.
 
 ## Pending
-- Phase 6: Waiter Panel (`/waiter/`, table verification `BR-14`, table-verified kitchen unlock, call waiter / issue queue, waiter-assisted ordering & bill request per approved Option B, `ready -> served` transitions).
-- Phases 7–11 per Blueprint Section 14 (including removing temporary `DEBUG` quick-access and `OTP_MODE=demo` in Phase 11).
+- Phase 7: Billing, Mock then Razorpay test payments, Loyalty points & redemption, Invoice PDF (`BR-24`, `BR-25`, `BR-27`–`BR-38`, `BR-52`, `T-05`–`T-08`, `T-11`, `T-12`, `T-14`, `T-15`, `T-18`, `T-21`, plus Cash `Mark Paid` & Assisted Bill Request hooks on `/waiter/`).
+- Phases 8–11 per Blueprint Section 14 (including removing temporary `DEBUG` quick-access and `OTP_MODE=demo` in Phase 11).
 
 ## Known Issues / Notes
 - `WeasyPrint` runtime GTK/Pango availability on Windows will be verified in Phase 7 (HTML fallback covers failures per BR-37).
