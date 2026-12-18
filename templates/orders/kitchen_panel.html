@@ -1,0 +1,123 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Kitchen Display — DineIQ</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/dineiq-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/dineiq.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#kds-main">Skip to kitchen orders</a>
+  <div id="kitchen-kds-app" class="kds-shell">
+    <header class="kds-topbar">
+      <div class="kds-topbar-inner">
+        <div class="kds-brand-group">
+          <a class="brand-link" href="/kitchen/">
+            <img src="{% static 'img/dineiq-logo.svg' %}" alt="" width="34" height="34">
+            <span>DineIQ</span>
+          </a>
+          <span class="tag-pill">KDS</span>
+          <span id="kds-live-pill" class="kds-live-pill">
+            <span class="kds-live-dot" aria-hidden="true"></span>
+            <span id="kds-live-text">Live Connected</span>
+          </span>
+        </div>
+
+        <nav class="kds-tabs" aria-label="Order status filters">
+          <button type="button" class="kds-tab-btn is-active" data-kds-filter="all">All Active</button>
+          <button type="button" class="kds-tab-btn" data-kds-filter="awaiting_kitchen">New</button>
+          <button type="button" class="kds-tab-btn" data-kds-filter="accepted">Accepted</button>
+          <button type="button" class="kds-tab-btn" data-kds-filter="preparing">Preparing</button>
+          <button type="button" class="kds-tab-btn" data-kds-filter="ready">Ready</button>
+        </nav>
+
+        <div class="kds-actions-group">
+          <button type="button" id="kds-alerts-btn" class="kds-tool-btn" aria-pressed="false">
+            Enable Alerts
+          </button>
+          <button type="button" id="kds-stock-btn" class="kds-tool-btn">
+            Stock / Menu
+          </button>
+          <form method="post" action="/staff/logout/">
+            {% csrf_token %}
+            <button type="submit" class="kds-tool-btn">Sign Out ({{ staff_user.username }})</button>
+          </form>
+        </div>
+      </div>
+    </header>
+
+    <main id="kds-main" class="kds-main">
+      <div id="kds-poll-error" class="alert alert-error" role="alert" hidden>
+        Connection lost, retrying...
+      </div>
+      <div id="kds-action-error" class="alert alert-error" role="alert" hidden></div>
+
+      <div class="kds-header-bar">
+        <div>
+          <h1 class="card-title">Active Kitchen Orders</h1>
+          <p class="field-helper">Sorted oldest first · Auto-syncs every 8 seconds</p>
+        </div>
+        <div class="kds-legend" aria-label="Badge legend">
+          <span class="kds-legend-item"><span class="kds-dot kds-dot--leaf"></span>Dine-In</span>
+          <span class="kds-legend-item"><span class="kds-dot kds-dot--turmeric"></span>Takeaway / Parcel</span>
+          <span class="kds-legend-item"><span class="kds-dot kds-dot--chilli"></span>Urgent (&gt;10m)</span>
+        </div>
+      </div>
+
+      <div id="kds-orders-grid" class="kds-grid"></div>
+
+      <div id="kds-empty-state" class="auth-card" hidden>
+        <h2 class="card-title">Kitchen Queue Clear</h2>
+        <p class="card-subtitle">No active orders right now. New verified orders will appear automatically.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Stock / Menu Availability Drawer Modal (BR-18) -->
+  <div id="kds-stock-modal" class="kds-modal-backdrop" hidden>
+    <div class="kds-modal" role="dialog" aria-modal="true" aria-labelledby="kds-stock-title">
+      <div class="sheet-head">
+        <h2 id="kds-stock-title" class="section-title">Stock / Menu Availability</h2>
+        <button type="button" id="kds-stock-close" class="sheet-close-btn" aria-label="Close stock drawer">✕</button>
+      </div>
+      <label class="skip-link" for="kds-stock-search">Filter menu items</label>
+      <input
+        id="kds-stock-search"
+        type="search"
+        class="text-input"
+        placeholder="Search dish or category..."
+      >
+      <div id="kds-stock-list" class="kds-stock-list"></div>
+    </div>
+  </div>
+
+  <!-- Mandatory Reason Modal (Reject Order / Cancel Item, BR-17) -->
+  <div id="kds-reason-modal" class="kds-modal-backdrop" hidden>
+    <div class="kds-modal" role="dialog" aria-modal="true" aria-labelledby="kds-reason-title">
+      <h2 id="kds-reason-title" class="section-title">Reason Required</h2>
+      <form id="kds-reason-form" class="form-stack">
+        <div class="chip-bar">
+          <button type="button" class="filter-chip" data-reason-preset="Item out of stock">Out of stock</button>
+          <button type="button" class="filter-chip" data-reason-preset="Kitchen overloaded">Kitchen busy</button>
+          <button type="button" class="filter-chip" data-reason-preset="Customer requested">Customer requested</button>
+        </div>
+        <div id="kds-reason-error" class="alert alert-error" role="alert" hidden></div>
+        <div class="field-group">
+          <label class="field-label" for="kds-reason-input">Reason</label>
+          <input id="kds-reason-input" type="text" maxlength="200" class="text-input" required>
+        </div>
+        <div class="kds-card-actions">
+          <button type="button" id="kds-reason-cancel" class="btn btn-secondary">Back</button>
+          <button type="submit" class="btn btn-primary">Confirm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {{ initial_feed|json_script:"kitchen-initial-json" }}
+  <script src="{% static 'js/kitchen-kds.js' %}" defer></script>
+</body>
+</html>
