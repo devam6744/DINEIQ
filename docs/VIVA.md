@@ -122,6 +122,23 @@ Scanning `/menu/<table_uuid>/` or `/takeaway/` never creates a `TableSession` an
 2. **Q: Why does a waiter have to Acknowledge a complaint before Resolving it, while an Admin can resolve directly from Open?**
    **A:** Blueprint Section 6.3 enforces `open -> acknowledged -> resolved` for waiter accountability (letting the customer see someone accepted responsibility) while allowing admins to resolve escalated issues directly (`BR-43`).
 
+---
+
+## Phase 7: GST Billing, Mock & Razorpay Checkout, Loyalty Points & Invoice
+
+### How It Works
+`orders/services/billing.py` computes `subtotal` over non-cancelled items in non-cancelled orders (`T-05`), applies the optional `₹50.00` discount (`100` loyalty points when `subtotal >= 50` and requested by the table owner), calculates `2.5%` CGST + `2.5%` SGST using `Decimal` with `ROUND_HALF_UP` (`BR-29`, `T-06`), and assigns sequential `DIQ-xxxxxx` invoice numbers. Online checkout (`orders/services/payments.py`) supports both Razorpay test orders (over HTTP Basic Auth + HMAC-SHA256 verification) and an offline signed `mock` mode. Both cash (`Mark Paid` by waiter/admin) and verified online payments route through a single `settle_bill()` function inside `transaction.atomic()` that transitions the `Bill` once, deducts redeemed points conditionally, credits `int(total // 10)` points with `F()`, marks the session `paid`, and frees the table (`BR-34`, `T-07`).
+
+### Why It Was Designed This Way
+- **Points deducted only inside `settle_bill()` (`BR-30`, `T-14`):** If an online payment fails or the customer abandons Razorpay Checkout, `loyalty_points` remain untouched until payment actually succeeds.
+- **No `post_save` signals for money or points:** Signals fire on every save and risk double-crediting when a `Bill` is edited (such as clearing `gateway_order_id`); keeping all balance changes inside one conditional `settle_bill()` transaction makes duplicate webhooks safe (`T-07`).
+
+### Likely Viva Questions & Answers
+1. **Q: Why does GST apply *after* subtracting the ₹50 loyalty discount (`450 - 50 = 400 -> 420.00`)?**
+   **A:** Per `BR-29` and Indian GST rules on genuine upfront discounts, GST (5% total split into 2.5% CGST + 2.5% SGST) is calculated on the taxable value after discount (`ROUND_HALF_UP` to 2 decimal places).
+2. **Q: What happens if a customer pays online after a waiter already marked the bill paid in cash?**
+   **A:** `settle_bill()` never double-credits loyalty points (`T-07`); `verify_checkout_payment()` / `handle_webhook_event()` detects the mismatch (`BR-36`), sets `needs_attention = True` with an audit note on the `Bill` for Admin review, and leaves customer balances intact.
+
 
 
 

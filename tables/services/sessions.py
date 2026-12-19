@@ -80,6 +80,34 @@ def get_participant_session(request, customer: Customer) -> tuple[TableSession |
     return None, False
 
 
+def get_latest_trackable_session(request, customer: Customer) -> tuple[TableSession | None, bool]:
+    """
+    Resolve open participant session, OR a paid takeaway session still awaiting pickup (Section 8.2).
+    """
+    session, is_owner = get_participant_session(request, customer)
+    if session is not None:
+        return session, is_owner
+
+    paid_takeaway = (
+        TableSession.objects.select_related("table", "customer", "verified_by")
+        .filter(
+            customer=customer,
+            table__isnull=True,
+            status=TableSession.Status.PAID,
+            orders__status__in=[
+                Order.Status.ACCEPTED,
+                Order.Status.PREPARING,
+                Order.Status.READY,
+            ],
+        )
+        .order_by("-started_at")
+        .first()
+    )
+    if paid_takeaway is not None:
+        return paid_takeaway, True
+    return None, False
+
+
 def _ensure_customer_can_open_new(customer: Customer, now) -> None:
     """Close empty open session or block with actionable guidance if orders exist (BR-10)."""
     existing = get_owned_open_session(customer)

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Order History — DineIQ{% endblock %}
+
+{% block topbar_badge %}
+<div class="topbar-controls">
+  <span class="pill-tag">{{ customer.loyalty_points }} pts</span>
+  <a href="/menu/" class="context-badge" style="text-decoration:none;">Menu</a>
+</div>
+{% endblock %}
+
+{% block main_class %}menu-page-main{% endblock %}
+
+{% block content %}
+<div id="orders-history-app" data-has-open-session="{% if has_open_session %}true{% else %}false{% endif %}">
+  <div class="section-header" style="margin-top:4px;">
+    <h1 class="card-title">Order History &amp; Invoices</h1>
+    <span class="field-helper">{{ history|length }} visit{{ history|length|pluralize }}</span>
+  </div>
+
+  <div id="history-alert" class="alert alert-error" role="alert" hidden></div>
+
+  {% if not history %}
+  <div class="auth-card">
+    <h2 class="card-title">No visits yet</h2>
+    <p class="card-subtitle">Scan a table QR code or start a Takeaway order to see your visits and invoices here.</p>
+    <a href="/takeaway/" class="btn btn-primary" style="margin-top:12px;">Start Takeaway Order</a>
+  </div>
+  {% else %}
+  <div class="history-list">
+    {% for visit in history %}
+    <article class="history-card">
+      <div class="history-card-head">
+        <div>
+          <h2 class="waiter-card-title">{{ visit.kind_label }}</h2>
+          <p class="field-helper">{{ visit.started_at|date:"d M Y, h:i A" }}</p>
+        </div>
+        <span class="waiter-badge {% if visit.status == 'paid' %}waiter-badge--leaf{% else %}waiter-badge--steel{% endif %}">
+          {{ visit.status_label }}
+        </span>
+      </div>
+
+      {% if visit.bill %}
+      <div class="history-bill-strip">
+        <span>Invoice <strong>{{ visit.bill.invoice_number }}</strong> · ₹{{ visit.bill.total_amount }}</span>
+        {% if visit.bill.payment_status == 'paid' %}
+        <a href="/bills/{{ visit.bill.id }}/pdf/" class="btn btn-secondary history-btn-sm">Invoice PDF</a>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <div class="history-orders-stack">
+        {% for ord in visit.orders %}
+        <div class="history-order-box">
+          <div class="history-order-head">
+            <strong>Order #{{ ord.id }}</strong>
+            <span class="field-helper">{{ ord.status_label }}</span>
+          </div>
+          <ul class="order-items-mini">
+            {% for it in ord.items %}
+            <li>{{ it.quantity }}× {{ it.name }}{% if it.note %} ({{ it.note }}){% endif %}{% if it.is_cancelled %} [Cancelled]{% endif %}</li>
+            {% endfor %}
+          </ul>
+          {% if ord.can_reorder %}
+          <button type="button" class="btn btn-primary history-reorder-btn" data-reorder-order="{{ ord.id }}">
+            Reorder to Cart
+          </button>
+          {% endif %}
+        </div>
+        {% empty %}
+        <p class="field-helper">No orders placed during this visit.</p>
+        {% endfor %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<script src="{% static 'js/orders-history.js' %}" defer></script>
+{% endblock %}

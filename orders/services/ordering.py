@@ -1,12 +1,14 @@
 import uuid
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 
 from accounts.models import Customer, StaffUser
 from menu.models import MenuItem
 from menu.services.catalog import normalize_language
-from orders.models import Order, OrderItem
+from orders.models import Bill, Order, OrderItem
+from orders.services.billing import serialize_bill
 from tables.models import TableSession
 
 MAX_LINES_PER_ORDER = 30
@@ -289,6 +291,25 @@ def get_session_status_payload(
         Decimal("0.00"),
     )
     is_verified = session.table_id is None or session.verified_by_id is not None
+    bill_obj = Bill.objects.filter(session=session).first()
+    non_cancelled_orders = [o for o in orders_data if o["status"] != Order.Status.CANCELLED]
+    if session.table_id is not None:
+        can_request_bill = (
+            is_owner
+            and session.status == TableSession.Status.ACTIVE
+            and len(non_cancelled_orders) > 0
+            and all(o["status"] == Order.Status.SERVED for o in non_cancelled_orders)
+        )
+    else:
+        can_request_bill = (
+            is_owner
+            and session.status == TableSession.Status.ACTIVE
+            and not any(o["status"] == Order.Status.AWAITING_KITCHEN for o in non_cancelled_orders)
+            and any(
+                o["status"] in (Order.Status.ACCEPTED, Order.Status.PREPARING, Order.Status.READY, Order.Status.SERVED)
+                for o in non_cancelled_orders
+            )
+        )
 
     return {
         "session_id": str(session.id),
@@ -298,5 +319,9 @@ def get_session_status_payload(
         "is_owner": is_owner,
         "table_verified": is_verified,
         "running_subtotal": f"{running_subtotal:.2f}",
+        "customer_loyalty_points": customer.loyalty_points,
+        "can_request_bill": can_request_bill,
+        "payment_provider": getattr(settings, "PAYMENT_PROVIDER", "mock").strip().lower(),
+        "bill": serialize_bill(bill_obj) if bill_obj else None,
         "orders": orders_data,
     }

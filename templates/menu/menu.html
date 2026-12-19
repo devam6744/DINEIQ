@@ -14,6 +14,9 @@
     <a href="/menu/?lang=en" class="{% if lang == 'en' %}is-active{% endif %}">EN</a>
     <a href="/menu/?lang=hi" class="{% if lang == 'hi' %}is-active{% endif %}">हिं</a>
   </div>
+
+  <span id="customer-points-pill" class="pill-tag">{{ customer.loyalty_points }} pts</span>
+  <a href="/orders/history/" class="context-badge" style="text-decoration:none;">History</a>
 </div>
 {% endblock %}
 
@@ -51,6 +54,8 @@
     </svg>
     <span>Connection lost, retrying...</span>
   </div>
+
+  <div id="reorder-banner" class="alert alert-success" role="status" hidden></div>
 
   <section class="ai-search-card" aria-label="AI Dish Finder">
     <form id="ai-search-form" class="ai-search-form">
@@ -181,7 +186,21 @@
       <span class="section-count">Subtotal: <strong id="running-subtotal" class="tabular-nums">₹{{ initial_status.running_subtotal }}</strong></span>
     </div>
     <div id="orders-container"></div>
+    <div id="bill-panel" class="bill-panel-wrap"></div>
   </section>
+</div>
+
+<div id="mock-pay-modal" class="kds-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mock-pay-title" hidden>
+  <div class="kds-modal">
+    <h2 id="mock-pay-title" class="card-title">Demo Payment Gateway</h2>
+    <p id="mock-pay-subtitle" class="card-subtitle"></p>
+    <p id="mock-pay-error" class="alert alert-error" role="alert" hidden></p>
+    <div class="kds-card-actions" style="margin-top:14px;">
+      <button type="button" id="mock-pay-fail-btn" class="kds-reject-btn">Simulate Failure</button>
+      <button type="button" id="mock-pay-succeed-btn" class="btn btn-primary">Succeed Payment</button>
+    </div>
+    <button type="button" id="mock-pay-close-btn" class="text-link-btn" style="margin-top:10px;width:100%;text-align:center;">Close</button>
+  </div>
 </div>
 
 <div id="sticky-cart-bar" class="sticky-cart-bar" hidden>

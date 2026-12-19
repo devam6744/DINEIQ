@@ -202,8 +202,14 @@ def get_waiter_feed_payload() -> dict:
                 }
             )
         else:
-            active_count = sum(
-                1 for o in sess.orders.all() if o.status != Order.Status.CANCELLED
+            active_orders = [o for o in sess.orders.all() if o.status != Order.Status.CANCELLED]
+            active_count = len(active_orders)
+            is_assisted = any(o.placed_by_staff_id is not None for o in sess.orders.all())
+            can_request_assisted_bill = (
+                is_assisted
+                and sess.status == TableSession.Status.ACTIVE
+                and active_count > 0
+                and all(o.status == Order.Status.SERVED for o in active_orders)
             )
             tables_data.append(
                 {
@@ -216,6 +222,8 @@ def get_waiter_feed_payload() -> dict:
                     else ("Verified" if sess.verified_by_id else "Awaiting Verify"),
                     "verified": sess.verified_by_id is not None,
                     "active_orders": active_count,
+                    "is_assisted": is_assisted,
+                    "can_request_assisted_bill": can_request_assisted_bill,
                     "customer_name": sess.customer.name or sess.customer.phone_number,
                     "join_code": sess.join_code,
                 }

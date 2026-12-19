@@ -1,12 +1,32 @@
 import json
+import uuid
 
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from accounts.decorators import customer_required, staff_role_required
+from accounts.decorators import customer_required, get_authenticated_customer, staff_role_required
 from accounts.models import StaffUser
 from accounts.responses import json_error, json_ok
+from orders.models import Bill
+from orders.services.billing import (
+    BillingError,
+    build_reorder_payload,
+    cancel_bill_request,
+    get_customer_history_payload,
+    render_invoice_response,
+    request_bill,
+    serialize_bill,
+)
 from orders.services.expiry import expire_stale
+from orders.services.payments import (
+    PaymentError,
+    create_online_payment_order,
+    handle_webhook_event,
+    mark_cash_bill_paid,
+    mock_complete_checkout,
+    verify_checkout_payment,
+)
 from orders.services.kitchen import (
     KitchenError,
     accept_order,
@@ -396,3 +416,196 @@ def waiter_assist_view(request):
         },
         status=201 if created else 200,
     )
+
+
+def _parse_json_object(request) -> tuple[dict | None, object | None]:
+    if not (request.content_type and "application/json" in request.content_type):
+        return {}, None
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except (ValueError, UnicodeDecodeError):
+        return None, json_error("INVALID_JSON", "Invalid JSON payload.", status=400)
+    if not isinstance(payload, dict):
+        return None, json_error("INVALID_JSON", "JSON object required.", status=400)
+    return payload, None
+
+
+@require_http_methods(["POST"])
+def api_bill_request_view(request):
+    expire_stale()
+    payload, err = _parse_json_object(request)
+    if err is not None:
+        return err
+
+    if request.user.is_authenticated and request.user.is_active:
+        if request.user.role not in (StaffUser.Role.WAITER, StaffUser.Role.ADMIN):
+            return json_error("FORBIDDEN", "Only table owner or waiter/admin can request a bill.", status=403)
+        raw_sid = (payload.get("session_id") or "").strip()
+        try:
+            sid_uuid = uuid.UUID(raw_sid)
+        except (ValueError, TypeError, AttributeError):
+            return json_error("INVALID_SESSION_ID", "Valid session_id is required.", status=400)
+        session = TableSession.objects.select_related("customer").filter(pk=sid_uuid).first()
+        if session is None:
+            return json_error("NOT_FOUND", "Session not found.", status=404)
+        try:
+            bill = request_bill(session, staff_user=request.user, redeem_points=False)
+        except BillingError as exc:
+            return json_error(exc.code, exc.message, status=exc.status)
+        return json_ok({"bill": serialize_bill(bill)})
+
+    customer = get_authenticated_customer(request)
+    if customer is None:
+        return json_error("UNAUTHORIZED", "Please log in to request the bill.", status=401)
+    session, is_owner = get_participant_session(request, customer)
+    if session is None:
+        return json_error("NO_ACTIVE_SESSION", "No open session found.", status=409)
+
+    try:
+        bill = request_bill(
+            session,
+            is_owner=is_owner,
+            redeem_points=bool(payload.get("redeem_points")),
+        )
+    except BillingError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok({"bill": serialize_bill(bill)})
+
+
+@customer_required(api=True)
+@require_http_methods(["POST"])
+def api_bill_cancel_view(request):
+    session, is_owner = get_participant_session(request, request.customer)
+    if session is None:
+        return json_error("NO_ACTIVE_SESSION", "No open session found.", status=409)
+    try:
+        cancel_bill_request(session, is_owner=is_owner)
+    except BillingError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok({"session_id": str(session.id), "status": TableSession.Status.ACTIVE})
+
+
+@customer_required(api=True)
+@require_http_methods(["POST"])
+def api_bill_pay_view(request):
+    session, _is_owner = get_participant_session(request, request.customer)
+    if session is None:
+        return json_error("NO_ACTIVE_SESSION", "No open session found.", status=409)
+    try:
+        data = create_online_payment_order(session, request.customer)
+    except PaymentError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok(data)
+
+
+@customer_required(api=True)
+@require_http_methods(["POST"])
+def api_payment_verify_view(request):
+    payload, err = _parse_json_object(request)
+    if err is not None:
+        return err
+    try:
+        bill = verify_checkout_payment(
+            request.customer,
+            razorpay_order_id=str(payload.get("razorpay_order_id") or ""),
+            razorpay_payment_id=str(payload.get("razorpay_payment_id") or ""),
+            razorpay_signature=str(payload.get("razorpay_signature") or ""),
+        )
+    except PaymentError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok({"bill": serialize_bill(bill)})
+
+
+@customer_required(api=True)
+@require_http_methods(["POST"])
+def api_payment_mock_complete_view(request):
+    payload, err = _parse_json_object(request)
+    if err is not None:
+        return err
+    session, _is_owner = get_participant_session(request, request.customer)
+    if session is None:
+        return json_error("NO_ACTIVE_SESSION", "No open session found.", status=409)
+    try:
+        bill = mock_complete_checkout(session, request.customer, succeed=bool(payload.get("succeed")))
+    except PaymentError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok({"bill": serialize_bill(bill)})
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def api_payment_webhook_view(request):
+    sig = request.META.get("HTTP_X_RAZORPAY_SIGNATURE", "")
+    try:
+        result = handle_webhook_event(request.body, sig)
+    except PaymentError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok(result)
+
+
+@staff_role_required(StaffUser.Role.WAITER, StaffUser.Role.ADMIN, api=True)
+@require_http_methods(["POST"])
+def api_waiter_mark_paid_view(request, bill_id: int):
+    try:
+        bill = mark_cash_bill_paid(bill_id, request.user)
+    except PaymentError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok({"bill": serialize_bill(bill)})
+
+
+@require_http_methods(["GET"])
+def bill_invoice_view(request, bill_id: int):
+    is_staff = request.user.is_authenticated and request.user.is_active
+    customer = None if is_staff else get_authenticated_customer(request)
+
+    if not is_staff and customer is None:
+        return redirect(f"/login/?next=/bills/{bill_id}/pdf/")
+
+    bill = (
+        Bill.objects.select_related("session__table", "session__customer")
+        .filter(pk=bill_id)
+        .first()
+    )
+    if bill is None:
+        return render(request, "tables/session_conflict.html", {"error_message": "Invoice not found."}, status=404)
+
+    # T-12: another customer always receives 404
+    if not is_staff and bill.session.customer_id != customer.pk:
+        return render(request, "tables/session_conflict.html", {"error_message": "Invoice not found."}, status=404)
+
+    try:
+        return render_invoice_response(bill)
+    except BillingError as exc:
+        return render(
+            request,
+            "tables/session_conflict.html",
+            {"error_message": exc.message},
+            status=exc.status,
+        )
+
+
+@customer_required()
+@require_http_methods(["GET"])
+def orders_history_view(request):
+    history = get_customer_history_payload(request.customer)
+    open_session, _ = get_participant_session(request, request.customer)
+    return render(
+        request,
+        "orders/history.html",
+        {
+            "customer": request.customer,
+            "history": history,
+            "has_open_session": open_session is not None,
+        },
+    )
+
+
+@customer_required(api=True)
+@require_http_methods(["GET"])
+def api_reorder_view(request, order_id: int):
+    lang = str(request.GET.get("lang") or request.session.get("menu_lang", "en"))
+    try:
+        data = build_reorder_payload(order_id, request.customer, lang=lang)
+    except BillingError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok(data)

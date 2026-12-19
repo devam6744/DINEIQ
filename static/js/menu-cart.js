@@ -46,6 +46,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const aiSummary = document.getElementById("ai-results-summary");
   const aiList = document.getElementById("ai-results-list");
   const aiClearBtn = document.getElementById("ai-clear-btn");
+  const pointsPillEl = document.getElementById("customer-points-pill");
+  const reorderBannerEl = document.getElementById("reorder-banner");
+  const billPanelEl = document.getElementById("bill-panel");
+  const mockPayModal = document.getElementById("mock-pay-modal");
+  const mockPaySub = document.getElementById("mock-pay-subtitle");
+  const mockPayErr = document.getElementById("mock-pay-error");
+  const mockSucceedBtn = document.getElementById("mock-pay-succeed-btn");
+  const mockFailBtn = document.getElementById("mock-pay-fail-btn");
+  const mockCloseBtn = document.getElementById("mock-pay-close-btn");
+  let redeemChecked = false;
+  let razorpayScriptPromise = null;
 
   function resetClientRequestId() {
     currentClientRequestId = null;
@@ -364,6 +375,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (runningTotalEl) {
       runningTotalEl.textContent = formatINR(statusObj.running_subtotal || "0.00");
     }
+    if (pointsPillEl && typeof statusObj.customer_loyalty_points === "number") {
+      pointsPillEl.textContent = `${statusObj.customer_loyalty_points} pts`;
+    }
+    if (statusObj.bill && Number(statusObj.bill.points_redeemed || 0) > 0) {
+      redeemChecked = true;
+    }
 
     ordersContainer.textContent = "";
     const orders = statusObj.orders || [];
@@ -445,7 +462,334 @@ document.addEventListener("DOMContentLoaded", () => {
 
       ordersContainer.appendChild(card);
     });
+    renderBillPanel(statusObj);
     renderStickyCart();
+  }
+
+  function loadRazorpayCheckoutJs() {
+    if (window.Razorpay) return Promise.resolve();
+    if (razorpayScriptPromise) return razorpayScriptPromise;
+    razorpayScriptPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://checkout.razorpay.com/v1/checkout.js";
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error("Razorpay script load failed"));
+      document.head.appendChild(s);
+    });
+    return razorpayScriptPromise;
+  }
+
+  async function postBillingJson(url, bodyObj, errEl) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken,
+      },
+      body: JSON.stringify(bodyObj || {}),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      if (errEl) {
+        errEl.textContent = data?.error?.message || "Billing request failed.";
+        errEl.hidden = false;
+      }
+      return null;
+    }
+    return data.data;
+  }
+
+  function buildKvRow(labelText, valText, modClass = "") {
+    const row = document.createElement("div");
+    row.className = `bill-kv-row${modClass ? ` ${modClass}` : ""}`;
+    const k = document.createElement("span");
+    k.textContent = labelText;
+    const v = document.createElement("span");
+    v.className = "tabular-nums";
+    v.textContent = valText;
+    row.append(k, v);
+    return row;
+  }
+
+  function openMockPayModal(gwData, errEl) {
+    if (!mockPayModal) return;
+    mockPaySub.textContent = `Invoice ${gwData.invoice_number} · Amount ${formatINR(gwData.bill.total_amount)}`;
+    mockPayErr.hidden = true;
+    mockSucceedBtn.disabled = false;
+    mockFailBtn.disabled = false;
+    mockPayModal.hidden = false;
+
+    const runMock = async (succeed) => {
+      mockSucceedBtn.disabled = true;
+      mockFailBtn.disabled = true;
+      mockPayErr.hidden = true;
+      const out = await postBillingJson("/api/payments/mock-complete/", { succeed }, mockPayErr);
+      if (out) {
+        mockPayModal.hidden = true;
+        await fetchSessionStatus();
+      } else {
+        mockSucceedBtn.disabled = false;
+        mockFailBtn.disabled = false;
+        if (errEl && !succeed) {
+          errEl.textContent = mockPayErr.textContent;
+        }
+      }
+    };
+    mockSucceedBtn.onclick = () => runMock(true);
+    mockFailBtn.onclick = () => runMock(false);
+    mockCloseBtn.onclick = () => { mockPayModal.hidden = true; };
+  }
+
+  async function triggerOnlinePayment(errEl, payBtn) {
+    errEl.hidden = true;
+    payBtn.disabled = true;
+    const gwData = await postBillingJson("/api/bill/pay/", {}, errEl);
+    if (!gwData) {
+      payBtn.disabled = false;
+      return;
+    }
+
+    if (gwData.provider === "mock") {
+      payBtn.disabled = false;
+      openMockPayModal(gwData, errEl);
+      return;
+    }
+
+    try {
+      await loadRazorpayCheckoutJs();
+      const options = {
+        key: gwData.key_id,
+        amount: gwData.amount_paise,
+        currency: gwData.currency || "INR",
+        name: "DineIQ Kitchen",
+        description: `Invoice ${gwData.invoice_number}`,
+        order_id: gwData.gateway_order_id,
+        prefill: {
+          name: gwData.customer_name || "",
+          contact: gwData.customer_phone || "",
+        },
+        handler: async (response) => {
+          const verified = await postBillingJson(
+            "/api/payments/verify/",
+            {
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            },
+            errEl
+          );
+          if (verified) {
+            await fetchSessionStatus();
+          } else {
+            payBtn.disabled = false;
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            payBtn.disabled = false;
+          },
+        },
+        theme: { color: "#1F6F4A" },
+      };
+      const rzp = new window.Razorpay(options);
+      rzp.on("payment.failed", (resp) => {
+        errEl.textContent = resp?.error?.description || "Payment failed. Please retry or pay cash.";
+        errEl.hidden = false;
+        payBtn.disabled = false;
+      });
+      rzp.open();
+    } catch (_e) {
+      errEl.textContent = "Could not open Razorpay checkout right now. Retry or pay cash at the table.";
+      errEl.hidden = false;
+      payBtn.disabled = false;
+    }
+  }
+
+  function renderBillPanel(statusObj) {
+    if (!billPanelEl) return;
+    billPanelEl.textContent = "";
+
+    const bill = statusObj.bill;
+    const pts = Number(statusObj.customer_loyalty_points || 0);
+    const subNum = Number(bill ? bill.subtotal : statusObj.running_subtotal || 0);
+    const eligibleRedeem = Boolean(statusObj.is_owner) && pts >= 100 && subNum >= 50;
+
+    if (bill && bill.payment_status === "paid") {
+      const card = document.createElement("article");
+      card.className = "bill-card bill-card--paid";
+      const head = document.createElement("div");
+      head.className = "bill-card-head";
+      const h = document.createElement("h3");
+      h.className = "waiter-card-title";
+      h.textContent = `Paid · ${bill.invoice_number}`;
+      const badge = document.createElement("span");
+      badge.className = "waiter-badge waiter-badge--leaf";
+      badge.textContent = (bill.payment_method || "paid").toUpperCase();
+      head.append(h, badge);
+      card.appendChild(head);
+
+      card.appendChild(buildKvRow("Total Paid", formatINR(bill.total_amount), "is-total"));
+      const earnNote = document.createElement("div");
+      earnNote.className = "bill-earn-pill";
+      earnNote.textContent = `Loyalty points earned: +${bill.points_earned} pts`;
+      card.appendChild(earnNote);
+
+      const actions = document.createElement("div");
+      actions.className = "waiter-card-actions";
+      const pdfLink = document.createElement("a");
+      pdfLink.href = `/bills/${bill.id}/pdf/`;
+      pdfLink.className = "btn btn-primary";
+      pdfLink.textContent = "Download / Print Invoice";
+      const histLink = document.createElement("a");
+      histLink.href = "/orders/history/";
+      histLink.className = "btn btn-secondary";
+      histLink.textContent = "Visit History";
+      actions.append(pdfLink, histLink);
+      card.appendChild(actions);
+
+      billPanelEl.appendChild(card);
+      return;
+    }
+
+    if (statusObj.status === "bill_requested" && bill) {
+      const card = document.createElement("article");
+      card.className = "bill-card";
+
+      const head = document.createElement("div");
+      head.className = "bill-card-head";
+      const h = document.createElement("h3");
+      h.className = "waiter-card-title";
+      h.textContent = `Invoice ${bill.invoice_number}`;
+      const badge = document.createElement("span");
+      badge.className = "waiter-badge waiter-badge--turmeric";
+      badge.textContent = "PENDING PAYMENT";
+      head.append(h, badge);
+      card.appendChild(head);
+
+      const errEl = document.createElement("div");
+      errEl.className = "alert alert-error";
+      errEl.hidden = true;
+      card.appendChild(errEl);
+
+      if (eligibleRedeem) {
+        const redeemBox = document.createElement("label");
+        redeemBox.className = "bill-loyalty-box";
+        const copy = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = "Redeem 100 Points";
+        const sub = document.createElement("div");
+        sub.className = "field-helper";
+        sub.textContent = "Save ₹50.00 on this bill";
+        copy.append(title, sub);
+        const toggle = document.createElement("input");
+        toggle.type = "checkbox";
+        toggle.checked = Number(bill.points_redeemed || 0) > 0;
+        toggle.addEventListener("change", async () => {
+          redeemChecked = toggle.checked;
+          toggle.disabled = true;
+          const updated = await postBillingJson("/api/bill/request/", { redeem_points: redeemChecked }, errEl);
+          if (updated) await fetchSessionStatus();
+          else toggle.disabled = false;
+        });
+        redeemBox.append(copy, toggle);
+        card.appendChild(redeemBox);
+      }
+
+      const breakdown = document.createElement("div");
+      breakdown.className = "bill-breakdown";
+      breakdown.appendChild(buildKvRow("Subtotal", formatINR(bill.subtotal)));
+      if (Number(bill.discount_amount) > 0) {
+        breakdown.appendChild(buildKvRow("Points Discount", `-${formatINR(bill.discount_amount)}`, "is-discount"));
+      }
+      breakdown.appendChild(buildKvRow("Taxable Amount", formatINR(bill.taxable_amount)));
+      breakdown.appendChild(buildKvRow("CGST (2.5%)", formatINR(bill.cgst_amount)));
+      breakdown.appendChild(buildKvRow("SGST (2.5%)", formatINR(bill.sgst_amount)));
+      breakdown.appendChild(buildKvRow("Total Payable", formatINR(bill.total_amount), "is-total"));
+      card.appendChild(breakdown);
+
+      const earn = document.createElement("div");
+      earn.className = "bill-earn-pill";
+      earn.textContent = `You will earn +${bill.points_earned_preview} points on payment`;
+      card.appendChild(earn);
+
+      if (statusObj.is_owner) {
+        const payOnlineBtn = document.createElement("button");
+        payOnlineBtn.type = "button";
+        payOnlineBtn.className = "btn btn-primary";
+        payOnlineBtn.textContent = `Pay Online · ${formatINR(bill.total_amount)}`;
+        payOnlineBtn.addEventListener("click", () => triggerOnlinePayment(errEl, payOnlineBtn));
+        card.appendChild(payOnlineBtn);
+
+        const cashBox = document.createElement("div");
+        cashBox.className = "bill-cash-cue";
+        cashBox.textContent = `Pay Cash: ask your waiter to settle ${formatINR(bill.total_amount)} at the table.`;
+        card.appendChild(cashBox);
+
+        const cancelReqBtn = document.createElement("button");
+        cancelReqBtn.type = "button";
+        cancelReqBtn.className = "text-link-btn";
+        cancelReqBtn.textContent = "Cancel Bill Request (order more)";
+        cancelReqBtn.addEventListener("click", async () => {
+          cancelReqBtn.disabled = true;
+          const ok = await postBillingJson("/api/bill/cancel/", {}, errEl);
+          if (ok) await fetchSessionStatus();
+          else cancelReqBtn.disabled = false;
+        });
+        card.appendChild(cancelReqBtn);
+      } else {
+        const memNote = document.createElement("p");
+        memNote.className = "field-helper";
+        memNote.textContent = "Bill requested by table owner. Ask them to complete payment.";
+        card.appendChild(memNote);
+      }
+
+      billPanelEl.appendChild(card);
+      return;
+    }
+
+    if (statusObj.can_request_bill) {
+      const card = document.createElement("article");
+      card.className = "bill-card";
+      const errEl = document.createElement("div");
+      errEl.className = "alert alert-error";
+      errEl.hidden = true;
+
+      const h = document.createElement("h3");
+      h.className = "waiter-card-title";
+      h.textContent = "Ready for the Bill?";
+      card.append(h, errEl);
+
+      if (eligibleRedeem) {
+        const redeemBox = document.createElement("label");
+        redeemBox.className = "bill-loyalty-box";
+        const copy = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = `Redeem 100 of ${pts} Points`;
+        const sub = document.createElement("div");
+        sub.className = "field-helper";
+        sub.textContent = "Save ₹50.00 before GST";
+        copy.append(title, sub);
+        const toggle = document.createElement("input");
+        toggle.type = "checkbox";
+        toggle.checked = redeemChecked;
+        toggle.addEventListener("change", () => { redeemChecked = toggle.checked; });
+        redeemBox.append(copy, toggle);
+        card.appendChild(redeemBox);
+      }
+
+      const reqBtn = document.createElement("button");
+      reqBtn.type = "button";
+      reqBtn.className = "btn btn-primary";
+      reqBtn.textContent = "Request Bill";
+      reqBtn.addEventListener("click", async () => {
+        reqBtn.disabled = true;
+        const ok = await postBillingJson("/api/bill/request/", { redeem_points: redeemChecked }, errEl);
+        if (ok) await fetchSessionStatus();
+        else reqBtn.disabled = false;
+      });
+      card.appendChild(reqBtn);
+      billPanelEl.appendChild(card);
+    }
   }
 
   async function fetchSessionStatus() {
@@ -549,6 +893,41 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function applyPendingReorderCart() {
+    const raw = localStorage.getItem("dineiq_reorder_cart");
+    if (!raw) return;
+    localStorage.removeItem("dineiq_reorder_cart");
+    if (sessionStatus.status !== "active") return;
+    try {
+      const parsed = JSON.parse(raw);
+      const items = parsed.items || [];
+      const skipped = parsed.skipped || [];
+      let addedCount = 0;
+      items.forEach((it) => {
+        if (!itemMap.has(it.menu_item_id)) return;
+        const qty = Math.max(1, Math.min(20, Number(it.quantity || 1)));
+        const note = String(it.note || "").slice(0, 200);
+        cart.set(it.menu_item_id, { quantity: qty, note });
+        addedCount += qty;
+        const noteInput = document.getElementById(`note-${it.menu_item_id}`);
+        if (noteInput && note) {
+          noteInput.value = note;
+        }
+      });
+      if (reorderBannerEl && (addedCount > 0 || skipped.length > 0)) {
+        const msgParts = [];
+        if (addedCount > 0) msgParts.push(`Added ${addedCount} reorder item(s) to cart.`);
+        if (skipped.length > 0) msgParts.push(`Skipped unavailable: ${skipped.join(", ")}.`);
+        reorderBannerEl.textContent = msgParts.join(" ");
+        reorderBannerEl.hidden = false;
+      }
+      resetClientRequestId();
+    } catch (_err) {
+      // Ignore malformed reorder storage
+    }
+  }
+
+  applyPendingReorderCart();
   renderCardControls();
   renderOrdersStatus(sessionStatus);
   scheduleNextPoll();

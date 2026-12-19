@@ -403,10 +403,22 @@ document.addEventListener("DOMContentLoaded", () => {
     title.textContent = `${b.location_label} · ₹${b.total_amount}`;
     card.appendChild(title);
 
-    const note = document.createElement("p");
-    note.className = "field-helper";
-    note.textContent = "Bill settlement activates in Phase 7 billing.";
-    card.appendChild(note);
+    const actions = document.createElement("div");
+    actions.className = "waiter-card-actions";
+    const paidBtn = document.createElement("button");
+    paidBtn.type = "button";
+    paidBtn.className = "btn btn-primary";
+    paidBtn.textContent = "Mark Paid (Cash)";
+    paidBtn.addEventListener("click", () => {
+      paidBtn.disabled = true;
+      postWaiterApi(
+        `/api/waiter/bills/${b.id}/mark-paid/`,
+        {},
+        `Invoice ${b.invoice_number} settled as Cash Paid.`
+      );
+    });
+    actions.appendChild(paidBtn);
+    card.appendChild(actions);
     return card;
   }
 
@@ -444,6 +456,22 @@ document.addEventListener("DOMContentLoaded", () => {
     assistLink.className = "btn btn-secondary";
     assistLink.textContent = "+ Assist Order";
     actions.appendChild(assistLink);
+
+    if (t.can_request_assisted_bill && t.session_id) {
+      const reqBillBtn = document.createElement("button");
+      reqBillBtn.type = "button";
+      reqBillBtn.className = "btn btn-primary";
+      reqBillBtn.textContent = "Request Bill";
+      reqBillBtn.addEventListener("click", () => {
+        reqBillBtn.disabled = true;
+        postWaiterApi(
+          "/api/bill/request/",
+          { session_id: t.session_id },
+          `Assisted bill requested for Table ${t.table_number}.`
+        );
+      });
+      actions.appendChild(reqBillBtn);
+    }
 
     if (t.occupied && t.session_id) {
       const closeBtn = document.createElement("button");
