@@ -1842,3 +1842,164 @@ a:hover {
   padding: 6px 10px;
   font-size: 0.875rem;
 }
+
+/* =========================================================
+   Phase 7 — Customer Billing, Loyalty, Checkout & History
+   ========================================================= */
+.bill-panel-wrap {
+  margin-top: 14px;
+}
+
+.bill-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 2px 10px rgba(23, 32, 28, 0.06);
+}
+
+.bill-card--paid {
+  border-color: var(--color-leaf);
+}
+
+.bill-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bill-loyalty-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-leaf-soft);
+  border: 1px solid var(--color-leaf);
+}
+
+.bill-loyalty-box input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--color-leaf);
+}
+
+.bill-breakdown {
+  display: grid;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-steel);
+}
+
+.bill-kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.9375rem;
+  color: var(--color-ink-muted);
+}
+
+.bill-kv-row.is-discount {
+  color: var(--color-leaf);
+  font-weight: 600;
+}
+
+.bill-kv-row.is-total {
+  border-top: 1px solid var(--color-border);
+  padding-top: 8px;
+  margin-top: 4px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.bill-earn-pill {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-leaf-soft);
+  color: var(--color-leaf);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.bill-cash-cue {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-steel);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.history-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.history-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.history-bill-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-steel);
+  font-size: 0.875rem;
+}
+
+.history-btn-sm {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.history-orders-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-order-box {
+  padding: 10px;
+  border: 1px solid var(--color-steel);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.history-order-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.875rem;
+}
+
+.history-reorder-btn {
+  min-height: 44px;
+  margin-top: 4px;
+}

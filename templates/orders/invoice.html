@@ -1,0 +1,156 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice {{ bill.invoice_number }} — DineIQ</title>
+  <style>
+    body {
+      font-family: 'Mukta', system-ui, -apple-system, sans-serif;
+      color: #17201C;
+      background: #F3F5F4;
+      margin: 0;
+      padding: 20px;
+    }
+    .invoice-sheet {
+      max-width: 680px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border: 1px solid #DCE4DF;
+      border-radius: 12px;
+      padding: 24px;
+    }
+    .inv-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      border-bottom: 2px solid #F3F5F4;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+    }
+    .inv-title { margin: 0; font-size: 1.5rem; color: #1F6F4A; }
+    .inv-meta { font-size: 0.875rem; color: #5B6A63; margin-top: 4px; }
+    .inv-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #E6F4EC;
+      color: #1F6F4A;
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 16px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 6px;
+      border-bottom: 1px solid #F3F5F4;
+      font-size: 0.9375rem;
+    }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .totals-box {
+      max-width: 320px;
+      margin-left: auto;
+      display: grid;
+      gap: 6px;
+      font-size: 0.9375rem;
+    }
+    .totals-row { display: flex; justify-content: space-between; }
+    .totals-row.grand {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: #1F6F4A;
+      border-top: 2px solid #DCE4DF;
+      padding-top: 8px;
+      margin-top: 4px;
+    }
+    .inv-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .inv-btn {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid #1F6F4A;
+      background: #1F6F4A;
+      color: #FFFFFF;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .inv-btn.secondary {
+      background: #FFFFFF;
+      color: #17201C;
+      border-color: #DCE4DF;
+    }
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .invoice-sheet { border: none; padding: 0; }
+      .inv-actions { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="invoice-sheet">
+    <div class="inv-head">
+      <div>
+        <h1 class="inv-title">DineIQ Kitchen &amp; Dining</h1>
+        <div class="inv-meta">Tax Invoice · GSTIN: 27DINEIQ0001Z5</div>
+        <div class="inv-meta">
+          Guest: {{ customer.name|default:customer.phone_number }} ·
+          {% if session.table %}Table {{ session.table.table_number }} (Dine-In){% else %}Takeaway{% endif %}
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <span class="inv-badge">PAID · {{ bill.payment_method|upper }}</span>
+        <div class="inv-meta"><strong>{{ bill.invoice_number }}</strong></div>
+        <div class="inv-meta">{{ bill.paid_at|date:"d M Y, h:i A" }}</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th class="num">Qty</th>
+          <th class="num">Rate</th>
+          <th class="num">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for line in lines %}
+        <tr>
+          <td>{{ line.name }}</td>
+          <td class="num">{{ line.quantity }}</td>
+          <td class="num">₹{{ line.unit_price }}</td>
+          <td class="num">₹{{ line.line_total }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="totals-box">
+      <div class="totals-row"><span>Subtotal</span><span>₹{{ bill.subtotal }}</span></div>
+      {% if bill.discount_amount > 0 %}
+      <div class="totals-row"><span>Loyalty Discount ({{ bill.points_redeemed }} pts)</span><span>-₹{{ bill.discount_amount }}</span></div>
+      {% endif %}
+      <div class="totals-row"><span>Taxable Amount</span><span>₹{{ taxable }}</span></div>
+      <div class="totals-row"><span>CGST ({{ bill.cgst_percent }}%)</span><span>₹{{ bill.cgst_amount }}</span></div>
+      <div class="totals-row"><span>SGST ({{ bill.sgst_percent }}%)</span><span>₹{{ bill.sgst_amount }}</span></div>
+      <div class="totals-row grand"><span>Total Paid</span><span>₹{{ bill.total_amount }}</span></div>
+      <div class="inv-meta" style="text-align:right;">Points earned: +{{ bill.points_earned }} pts</div>
+    </div>
+
+    <div class="inv-actions">
+      <button type="button" class="inv-btn" onclick="window.print()">Print / Save as PDF</button>
+      <a href="/orders/history/" class="inv-btn secondary">Back to History</a>
+    </div>
+  </main>
+</body>
+</html>

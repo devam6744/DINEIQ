@@ -13,8 +13,8 @@ from tables.models import Table
 from tables.services.sessions import (
     SessionError,
     force_close_session,
+    get_latest_trackable_session,
     get_owned_open_session,
-    get_participant_session,
     get_table_open_session,
     join_table_session,
     start_dinein_session,
@@ -146,7 +146,7 @@ def session_join_view(request):
 @require_http_methods(["GET"])
 def menu_session_view(request):
     expire_stale()
-    session, is_owner = get_participant_session(request, request.customer)
+    session, is_owner = get_latest_trackable_session(request, request.customer)
     if session is None:
         return render(
             request,

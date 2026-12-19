@@ -1,7 +1,7 @@
 # DineIQ — Implementation Progress
 
-**Current Phase:** Phase 6 (Waiter Panel, Alerts, Assisted Order, Table Verification) — Completed
-**Next Phase:** Phase 7 (Billing, Mock & Razorpay Payments, Loyalty, PDF Invoice) — Awaiting owner approval
+**Current Phase:** Phase 7 (Billing, Mock & Razorpay Payments, Loyalty, PDF Invoice) — Completed
+**Next Phase:** Phase 8 (Feedback, Complaints, Call Waiter) — Awaiting owner approval
 
 ## Decisions Made
 - **Waiter-assisted billing (BR-27 / BR-44):** Approved Option B. Waiter/Admin may request/generate a bill (`redeem_points=False` locked) **only** for waiter-assisted sessions where `placed_by_staff` is set on an order; normal phone sessions remain strictly owner-only per Blueprint Section 4.
@@ -31,10 +31,17 @@
   - `accounts/services/auth.py`: updated `get_staff_home_url()` to route waiter staff to `/waiter/`.
   - Routes & Stitch UI: `/waiter/`, `/api/waiter/feed/`, `/waiter/assist/`, `/api/waiter/sessions/<id>/{verify,reject}/`, `/api/waiter/orders/<id>/served/`, `/api/waiter/complaints/<id>/{acknowledge,resolve}/`, plus wired existing `/api/waiter/sessions/<id>/close/` in Tables tab; `templates/orders/waiter_panel.html`, `templates/orders/waiter_assist.html`, `static/js/waiter-panel.js`, `static/js/waiter-assist.js`, and mobile-first Stitch styles in `static/css/dineiq.css`.
   - Tests & browser check: `tests/test_phase6_waiter.py` (`T-19`, `T-20`, `BR-43`, `BR-44`, `BR-50`, `BR-51`, permissions, `ready -> served`) passing and verified in live browser at `360x800` and `1280x800`.
+- **Phase 7 (Billing, Mock & Razorpay Payments, Loyalty, Invoice PDF, Order History & Reorder):**
+  - `orders/services/loyalty.py`: `compute_discount()` (`100 pts -> ₹50` before GST), `compute_points_earned()` (`int(total // 10)`), and `apply_loyalty_settlement()` (conditional deduction + atomic `F()` credit inside `settle_bill()`).
+  - `orders/services/billing.py`: `request_bill()` (`BR-27`–`BR-29`, `ROUND_HALF_UP` GST 2.5% CGST + 2.5% SGST, Option B assisted bill `redeem_points=False`), `cancel_bill_request()` (`BR-31`, preserves `DIQ-xxxxxx` & clears `gateway_order_id`), `render_invoice_response()` (WeasyPrint PDF with automatic print-friendly HTML fallback per `BR-37`), `get_customer_history_payload()` (`BR-38`), and `build_reorder_payload()` (`BR-52`, `T-21`).
+  - `orders/services/payments.py`: `create_online_payment_order()` (Razorpay Orders REST API via `urllib` + Basic Auth or offline `mock` mode), `settle_bill()` (`BR-34`, `T-07`, frees table & marks session `paid` once), `verify_checkout_payment()` (`BR-33`, `BR-36`, `T-18`), `handle_webhook_event()` (CSRF-exempt signature verification + `needs_attention` flagging), and `mark_cash_bill_paid()` (`BR-32`).
+  - `tables/services/sessions.py` + `tables/views.py`: added `get_latest_trackable_session()` so paid takeaway customers continue tracking kitchen/pickup state on `/menu/` (`Section 8.2`).
+  - Routes & Stitch UI: `/api/bill/{request,cancel,pay}/`, `/api/payments/{verify,mock-complete,webhook}/`, `/api/waiter/bills/<id>/mark-paid/`, `/bills/<id>/pdf/`, `/orders/history/`, `/api/orders/<id>/reorder/`, plus `/menu/` Stitch billing & loyalty panel, `templates/orders/history.html`, `templates/orders/invoice.html`, and Waiter Cash `Mark Paid` + `Request Assisted Bill` wiring.
+  - Tests & browser check: `tests/test_phase7_billing.py` (`T-05`–`T-08`, `T-11`, `T-12`, `T-14`, `T-15`, `T-18`, `T-21`, Option B, Razorpay/Mock HMAC, PDF/HTML) passing and verified in live browser at `360x800` and `1280x800`.
 
 ## Pending
-- Phase 7: Billing, Mock then Razorpay test payments, Loyalty points & redemption, Invoice PDF (`BR-24`, `BR-25`, `BR-27`–`BR-38`, `BR-52`, `T-05`–`T-08`, `T-11`, `T-12`, `T-14`, `T-15`, `T-18`, `T-21`, plus Cash `Mark Paid` & Assisted Bill Request hooks on `/waiter/`).
-- Phases 8–11 per Blueprint Section 14 (including removing temporary `DEBUG` quick-access and `OTP_MODE=demo` in Phase 11).
+- Phase 8: Feedback, Complaints, Call Waiter customer UI & ratings (`BR-39`–`BR-43`).
+- Phases 9–11 per Blueprint Section 14 (including removing temporary `DEBUG` quick-access and `OTP_MODE=demo` in Phase 11).
 
 ## Known Issues / Notes
-- `WeasyPrint` runtime GTK/Pango availability on Windows will be verified in Phase 7 (HTML fallback covers failures per BR-37).
+- On Windows without GTK/Pango runtime (`libgobject-2.0-0`), WeasyPrint raises `OSError` and `/bills/<id>/pdf/` cleanly falls back to the print-friendly HTML invoice (`templates/orders/invoice.html`) per `BR-37` & Section 16; WeasyPrint PDF generation is also covered with mocked WeasyPrint in `tests/test_phase7_billing.py`.
