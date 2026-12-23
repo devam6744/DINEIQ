@@ -6,7 +6,7 @@ from django.template.loader import render_to_string
 
 from accounts.models import Customer, StaffUser
 from menu.services.catalog import normalize_language
-from orders.models import Bill, Order, OrderItem
+from orders.models import Bill, Feedback, Order, OrderItem
 from orders.services.loyalty import compute_discount, compute_points_earned
 from tables.models import TableSession
 
@@ -287,7 +287,7 @@ def get_customer_history_payload(customer: Customer) -> list[dict]:
     sessions = (
         TableSession.objects.filter(customer=customer)
         .select_related("table")
-        .prefetch_related("orders__items__menu_item__translations")
+        .prefetch_related("orders__items__menu_item__translations", "orders__items__feedback")
         .order_by("-started_at")
     )
     bills_by_session = {
@@ -300,16 +300,28 @@ def get_customer_history_payload(customer: Customer) -> list[dict]:
         bill = bills_by_session.get(sess.id)
         orders_list = []
         for ord_obj in sess.orders.all():
-            items = [
-                {
-                    "name": _en_name(oi.menu_item),
-                    "quantity": oi.quantity,
-                    "price_at_order": f"{oi.price_at_order:.2f}",
-                    "note": oi.note,
-                    "is_cancelled": oi.is_cancelled,
-                }
-                for oi in ord_obj.items.all()
-            ]
+            is_owner = sess.customer_id == customer.pk
+            can_rate_order = ord_obj.status == Order.Status.SERVED and (
+                is_owner or ord_obj.placed_by_id == customer.pk
+            )
+            items = []
+            for oi in ord_obj.items.all():
+                try:
+                    fb = oi.feedback
+                except Feedback.DoesNotExist:
+                    fb = None
+                items.append(
+                    {
+                        "id": oi.pk,
+                        "name": _en_name(oi.menu_item),
+                        "quantity": oi.quantity,
+                        "price_at_order": f"{oi.price_at_order:.2f}",
+                        "note": oi.note,
+                        "is_cancelled": oi.is_cancelled,
+                        "can_rate": can_rate_order and not oi.is_cancelled and fb is None,
+                        "feedback": {"rating": fb.rating, "comment": fb.comment} if fb else None,
+                    }
+                )
             orders_list.append(
                 {
                     "id": ord_obj.pk,

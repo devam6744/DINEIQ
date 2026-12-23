@@ -1,7 +1,7 @@
 # DineIQ — Implementation Progress
 
-**Current Phase:** Phase 7 (Billing, Mock & Razorpay Payments, Loyalty, PDF Invoice) — Completed
-**Next Phase:** Phase 8 (Feedback, Complaints, Call Waiter) — Awaiting owner approval
+**Current Phase:** Phase 8 (Feedback, Complaints & Call Waiter) — Completed
+**Next Phase:** Phase 9 (Recommendations, Custom Admin Dashboard `/dashboard/`, Bestsellers, Day-End Report) — Awaiting owner approval
 
 ## Decisions Made
 - **Waiter-assisted billing (BR-27 / BR-44):** Approved Option B. Waiter/Admin may request/generate a bill (`redeem_points=False` locked) **only** for waiter-assisted sessions where `placed_by_staff` is set on an order; normal phone sessions remain strictly owner-only per Blueprint Section 4.
@@ -38,10 +38,16 @@
   - `tables/services/sessions.py` + `tables/views.py`: added `get_latest_trackable_session()` so paid takeaway customers continue tracking kitchen/pickup state on `/menu/` (`Section 8.2`).
   - Routes & Stitch UI: `/api/bill/{request,cancel,pay}/`, `/api/payments/{verify,mock-complete,webhook}/`, `/api/waiter/bills/<id>/mark-paid/`, `/bills/<id>/pdf/`, `/orders/history/`, `/api/orders/<id>/reorder/`, plus `/menu/` Stitch billing & loyalty panel, `templates/orders/history.html`, `templates/orders/invoice.html`, and Waiter Cash `Mark Paid` + `Request Assisted Bill` wiring.
   - Tests & browser check: `tests/test_phase7_billing.py` (`T-05`–`T-08`, `T-11`, `T-12`, `T-14`, `T-15`, `T-18`, `T-21`, Option B, Razorpay/Mock HMAC, PDF/HTML) passing and verified in live browser at `360x800` and `1280x800`.
+- **Phase 8 (Feedback, Complaints & Call Waiter):**
+  - `complaints/services.py`: `get_real_complaints_queryset()` (excludes `is_service_request=True` per `BR-41` & `T-16`), `session_can_complain()` (`BR-40`: open sessions OR paid takeaway with unserved orders), `raise_complaint_or_call()` (mandatory description for complaints, optional description & 1 open request per session for Call Waiter, 10/10-min rate limit).
+  - `orders/services/feedback.py`: `submit_item_feedback()` (`BR-39`: served non-cancelled items only, once per `OrderItem`, owner any item / member own item / stranger `404`).
+  - `orders/services/ordering.py` & `orders/services/billing.py`: updated order/history serializers to surface `can_rate`, `feedback`, live `complaints`, `has_open_call_waiter`, and `can_complain`.
+  - Routes & Stitch UI: `/api/feedback/`, `/api/complaints/`, inline 1–5 SVG star rating controls on `/menu/` and `/orders/history/`, and `Service & Support` live Call Waiter / Report Issue card on `/menu/` synced with `/waiter/`.
+  - Tests & browser check: `tests/test_phase8_feedback.py` (`BR-39`–`BR-43`, `T-16`) passing and verified at `360x800` and `1280x800`.
 
 ## Pending
-- Phase 8: Feedback, Complaints, Call Waiter customer UI & ratings (`BR-39`–`BR-43`).
-- Phases 9–11 per Blueprint Section 14 (including removing temporary `DEBUG` quick-access and `OTP_MODE=demo` in Phase 11).
+- Phase 9: Recommendations UI on `/menu/`, Custom Admin Dashboard (`/dashboard/`), Analytics, Bestseller Refresh & Day-End Report (`BR-20`, `BR-47`–`BR-49`, `T-16`).
+- Phases 10–11 per Blueprint Section 14 (optional LLM layer + Phase 11 security hardening).
 
 ## Known Issues / Notes
 - On Windows without GTK/Pango runtime (`libgobject-2.0-0`), WeasyPrint raises `OSError` and `/bills/<id>/pdf/` cleanly falls back to the print-friendly HTML invoice (`templates/orders/invoice.html`) per `BR-37` & Section 16; WeasyPrint PDF generation is also covered with mocked WeasyPrint in `tests/test_phase7_billing.py`.

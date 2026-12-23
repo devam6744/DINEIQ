@@ -58,7 +58,14 @@
           </div>
           <ul class="order-items-mini">
             {% for it in ord.items %}
-            <li>{{ it.quantity }}× {{ it.name }}{% if it.note %} ({{ it.note }}){% endif %}{% if it.is_cancelled %} [Cancelled]{% endif %}</li>
+            <li class="history-item-row" data-history-item="{{ it.id }}">
+              <div>{{ it.quantity }}× {{ it.name }}{% if it.note %} ({{ it.note }}){% endif %}{% if it.is_cancelled %} [Cancelled]{% endif %}</div>
+              {% if it.feedback %}
+              <span class="rating-pill">Rated {{ it.feedback.rating }}/5{% if it.feedback.comment %} · {{ it.feedback.comment }}{% endif %}</span>
+              {% elif it.can_rate %}
+              <div class="history-rate-slot" data-rate-item-id="{{ it.id }}" data-rate-item-name="{{ it.name }}"></div>
+              {% endif %}
+            </li>
             {% endfor %}
           </ul>
           {% if ord.can_reorder %}

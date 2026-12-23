@@ -38,4 +38,6 @@ urlpatterns = [
     path("bills/<int:bill_id>/pdf/", views.bill_invoice_view, name="bill_invoice"),
     path("orders/history/", views.orders_history_view, name="orders_history"),
     path("api/orders/<int:order_id>/reorder/", views.api_reorder_view, name="api_reorder"),
+    path("api/feedback/", views.api_submit_feedback_view, name="api_submit_feedback"),
+    path("api/complaints/", views.api_raise_complaint_view, name="api_raise_complaint"),
 ]
