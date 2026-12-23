@@ -5,9 +5,11 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 
 from accounts.models import Customer, StaffUser
+from complaints.models import Complaint, ComplaintCategory
+from complaints.services import serialize_session_complaint, session_can_complain
 from menu.models import MenuItem
 from menu.services.catalog import normalize_language
-from orders.models import Bill, Order, OrderItem
+from orders.models import Bill, Feedback, Order, OrderItem
 from orders.services.billing import serialize_bill
 from tables.models import TableSession
 
@@ -41,10 +43,19 @@ def serialize_order(
     lang = normalize_language(lang)
     items_data = []
     subtotal = Decimal("0.00")
+    can_rate_order = (
+        order.status == Order.Status.SERVED
+        and customer is not None
+        and (is_owner or order.placed_by_id == customer.pk)
+    )
     for oi in order.items.all():
         line_total = oi.price_at_order * oi.quantity
         if not oi.is_cancelled:
             subtotal += line_total
+        try:
+            fb = oi.feedback
+        except Feedback.DoesNotExist:
+            fb = None
         items_data.append(
             {
                 "id": oi.pk,
@@ -56,6 +67,8 @@ def serialize_order(
                 "note": oi.note,
                 "is_cancelled": oi.is_cancelled,
                 "cancel_reason": oi.cancel_reason,
+                "can_rate": can_rate_order and not oi.is_cancelled and fb is None,
+                "feedback": {"rating": fb.rating, "comment": fb.comment} if fb else None,
             }
         )
 
@@ -279,7 +292,7 @@ def get_session_status_payload(
     lang = normalize_language(lang)
     orders_qs = (
         session.orders.select_related("placed_by")
-        .prefetch_related("items__menu_item__translations")
+        .prefetch_related("items__menu_item__translations", "items__feedback")
         .order_by("-created_at")
     )
     orders_data = [
@@ -311,6 +324,23 @@ def get_session_status_payload(
             )
         )
 
+    session_complaints = [
+        serialize_session_complaint(c)
+        for c in session.complaints.select_related("category").order_by("-raised_at")
+    ]
+    categories_data = [
+        {
+            "id": cat.pk,
+            "name": cat.name,
+            "is_service_request": cat.is_service_request,
+        }
+        for cat in ComplaintCategory.objects.order_by("-is_service_request", "name")
+    ]
+    has_open_call_waiter = any(
+        c["is_service_request"] and c["status"] in (Complaint.Status.OPEN, Complaint.Status.ACKNOWLEDGED)
+        for c in session_complaints
+    )
+
     return {
         "session_id": str(session.id),
         "status": session.status,
@@ -321,6 +351,10 @@ def get_session_status_payload(
         "running_subtotal": f"{running_subtotal:.2f}",
         "customer_loyalty_points": customer.loyalty_points,
         "can_request_bill": can_request_bill,
+        "can_complain": session_can_complain(session),
+        "has_open_call_waiter": has_open_call_waiter,
+        "complaints": session_complaints,
+        "complaint_categories": categories_data,
         "payment_provider": getattr(settings, "PAYMENT_PROVIDER", "mock").strip().lower(),
         "bill": serialize_bill(bill_obj) if bill_obj else None,
         "orders": orders_data,

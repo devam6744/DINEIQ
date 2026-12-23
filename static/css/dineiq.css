@@ -2003,3 +2003,91 @@ a:hover {
   min-height: 44px;
   margin-top: 4px;
 }
+
+/* =========================================================
+   Phase 8 — Item Ratings, Complaints & Call Waiter
+   ========================================================= */
+.order-item-rate-row {
+  margin-top: 6px;
+}
+
+.rating-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--color-turmeric-soft);
+  color: var(--color-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.rate-inline-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-steel);
+}
+
+.rate-stars-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rate-star-btn {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.rate-star-btn.is-selected {
+  border-color: var(--color-turmeric);
+  background: var(--color-turmeric-soft);
+  color: #966400;
+}
+
+.support-actions-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.support-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.support-item-row {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: #F8FAF9;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.support-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.history-item-row {
+  margin-bottom: 6px;
+}

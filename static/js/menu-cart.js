@@ -49,6 +49,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const pointsPillEl = document.getElementById("customer-points-pill");
   const reorderBannerEl = document.getElementById("reorder-banner");
   const billPanelEl = document.getElementById("bill-panel");
+  const supportPanelEl = document.getElementById("support-panel");
+  const supportModal = document.getElementById("support-modal");
+  const supportModalTitle = document.getElementById("support-modal-title");
+  const supportModalSub = document.getElementById("support-modal-sub");
+  const supportCatWrap = document.getElementById("support-category-wrap");
+  const supportCatSelect = document.getElementById("support-category-select");
+  const supportDescLabel = document.getElementById("support-desc-label");
+  const supportDescInput = document.getElementById("support-desc-input");
+  const supportModalErr = document.getElementById("support-modal-error");
+  const supportModalForm = document.getElementById("support-modal-form");
+  const supportModalCancel = document.getElementById("support-modal-cancel");
+  const supportModalSubmit = document.getElementById("support-modal-submit");
   const mockPayModal = document.getElementById("mock-pay-modal");
   const mockPaySub = document.getElementById("mock-pay-subtitle");
   const mockPayErr = document.getElementById("mock-pay-error");
@@ -57,6 +69,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const mockCloseBtn = document.getElementById("mock-pay-close-btn");
   let redeemChecked = false;
   let razorpayScriptPromise = null;
+  let activeSupportMode = "complaint";
+  let openRateItemId = null;
+  const ratingDrafts = new Map();
 
   function resetClientRequestId() {
     currentClientRequestId = null;
@@ -382,6 +397,14 @@ document.addEventListener("DOMContentLoaded", () => {
       redeemChecked = true;
     }
 
+    // Do not wipe inline rating widget while a rating draft is open or focused
+    if (openRateItemId !== null || ordersContainer.contains(document.activeElement)) {
+      renderBillPanel(statusObj);
+      renderSupportPanel(statusObj);
+      renderStickyCart();
+      return;
+    }
+
     ordersContainer.textContent = "";
     const orders = statusObj.orders || [];
     if (orders.length === 0) {
@@ -389,6 +412,8 @@ document.addEventListener("DOMContentLoaded", () => {
       empty.className = "card-subtitle";
       empty.textContent = "No orders placed yet. Add items above to send your first order.";
       ordersContainer.appendChild(empty);
+      renderBillPanel(statusObj);
+      renderSupportPanel(statusObj);
       renderStickyCart();
       return;
     }
@@ -422,6 +447,35 @@ document.addEventListener("DOMContentLoaded", () => {
         if (oi.note) text += ` (Note: ${oi.note})`;
         if (oi.is_cancelled) text += " [Cancelled]";
         li.textContent = text;
+
+        if (oi.feedback) {
+          const rateRow = document.createElement("div");
+          rateRow.className = "order-item-rate-row";
+          const pill = document.createElement("span");
+          pill.className = "rating-pill";
+          pill.textContent = oi.feedback.comment
+            ? `Rated ${oi.feedback.rating}/5 · ${oi.feedback.comment}`
+            : `Rated ${oi.feedback.rating}/5`;
+          rateRow.appendChild(pill);
+          li.appendChild(rateRow);
+        } else if (oi.can_rate) {
+          const rateRow = document.createElement("div");
+          rateRow.className = "order-item-rate-row";
+          if (openRateItemId === oi.id) {
+            rateRow.appendChild(buildInlineRateWidget(oi));
+          } else {
+            const rateBtn = document.createElement("button");
+            rateBtn.type = "button";
+            rateBtn.className = "note-toggle-btn";
+            rateBtn.textContent = "Rate Dish";
+            rateBtn.addEventListener("click", () => {
+              openRateItemId = oi.id;
+              renderOrdersStatus(sessionStatus);
+            });
+            rateRow.appendChild(rateBtn);
+          }
+          li.appendChild(rateRow);
+        }
         ul.appendChild(li);
       });
       card.appendChild(ul);
@@ -463,7 +517,266 @@ document.addEventListener("DOMContentLoaded", () => {
       ordersContainer.appendChild(card);
     });
     renderBillPanel(statusObj);
+    renderSupportPanel(statusObj);
     renderStickyCart();
+  }
+
+  function buildStarSvg(filled) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("width", "16");
+    svg.setAttribute("height", "16");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", filled ? "#E3A21A" : "none");
+    svg.setAttribute("stroke", filled ? "#E3A21A" : "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("aria-hidden", "true");
+    const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    poly.setAttribute("points", "12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2");
+    svg.appendChild(poly);
+    return svg;
+  }
+
+  function buildInlineRateWidget(oi) {
+    const draft = ratingDrafts.get(oi.id) || { rating: 5, comment: "" };
+    const box = document.createElement("div");
+    box.className = "rate-inline-box";
+
+    const errEl = document.createElement("p");
+    errEl.className = "alert alert-error";
+    errEl.hidden = true;
+
+    const starsRow = document.createElement("div");
+    starsRow.className = "rate-stars-row";
+    const renderStars = () => {
+      starsRow.textContent = "";
+      for (let r = 1; r <= 5; r += 1) {
+        const sb = document.createElement("button");
+        sb.type = "button";
+        sb.className = `rate-star-btn${r <= draft.rating ? " is-selected" : ""}`;
+        sb.setAttribute("aria-label", `Rate ${r} stars`);
+        sb.appendChild(buildStarSvg(r <= draft.rating));
+        sb.addEventListener("click", () => {
+          draft.rating = r;
+          ratingDrafts.set(oi.id, draft);
+          renderStars();
+        });
+        starsRow.appendChild(sb);
+      }
+    };
+    renderStars();
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.maxLength = 500;
+    input.className = "note-input";
+    input.placeholder = "Optional review comment...";
+    input.value = draft.comment || "";
+    input.addEventListener("input", () => {
+      draft.comment = input.value;
+      ratingDrafts.set(oi.id, draft);
+    });
+
+    const btnRow = document.createElement("div");
+    btnRow.className = "waiter-card-actions";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "btn btn-secondary";
+    cancelBtn.textContent = "Cancel";
+    cancelBtn.addEventListener("click", () => {
+      openRateItemId = null;
+      renderOrdersStatus(sessionStatus);
+    });
+
+    const submitBtn = document.createElement("button");
+    submitBtn.type = "button";
+    submitBtn.className = "btn btn-primary";
+    submitBtn.textContent = "Submit Rating";
+    submitBtn.addEventListener("click", async () => {
+      submitBtn.disabled = true;
+      errEl.hidden = true;
+      const ok = await postBillingJson(
+        "/api/feedback/",
+        {
+          order_item_id: oi.id,
+          rating: draft.rating,
+          comment: (draft.comment || "").trim(),
+        },
+        errEl
+      );
+      if (ok) {
+        openRateItemId = null;
+        ratingDrafts.delete(oi.id);
+        await fetchSessionStatus();
+      } else {
+        submitBtn.disabled = false;
+      }
+    });
+
+    btnRow.append(cancelBtn, submitBtn);
+    box.append(errEl, starsRow, input, btnRow);
+    return box;
+  }
+
+  function openSupportModal(mode, categories) {
+    if (!supportModal) return;
+    activeSupportMode = mode;
+    supportModalErr.hidden = true;
+    supportDescInput.value = "";
+    supportCatSelect.textContent = "";
+
+    const serviceCat = categories.find((c) => c.is_service_request);
+    const issueCats = categories.filter((c) => !c.is_service_request);
+
+    if (mode === "call_waiter") {
+      supportModalTitle.textContent = "Call Waiter";
+      supportModalSub.textContent = "Let your floor team know what you need (note optional).";
+      supportCatWrap.hidden = true;
+      if (serviceCat) {
+        const opt = document.createElement("option");
+        opt.value = String(serviceCat.id);
+        opt.textContent = serviceCat.name;
+        supportCatSelect.appendChild(opt);
+      }
+      supportDescLabel.textContent = "Quick Note (optional)";
+      supportDescInput.placeholder = "e.g. Extra water, spoons, tissues";
+      supportDescInput.required = false;
+    } else {
+      supportModalTitle.textContent = "Report an Issue";
+      supportModalSub.textContent = "Our staff will review and respond directly to your table.";
+      supportCatWrap.hidden = false;
+      issueCats.forEach((c) => {
+        const opt = document.createElement("option");
+        opt.value = String(c.id);
+        opt.textContent = c.name;
+        supportCatSelect.appendChild(opt);
+      });
+      supportDescLabel.textContent = "Describe the Issue";
+      supportDescInput.placeholder = "Tell us what happened...";
+      supportDescInput.required = true;
+    }
+    supportModal.hidden = false;
+    supportDescInput.focus();
+  }
+
+  if (supportModalCancel) {
+    supportModalCancel.addEventListener("click", () => {
+      supportModal.hidden = true;
+    });
+  }
+  if (supportModal) {
+    supportModal.addEventListener("click", (e) => {
+      if (e.target === supportModal) supportModal.hidden = true;
+    });
+  }
+  if (supportModalForm) {
+    supportModalForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      supportModalErr.hidden = true;
+      const categoryId = Number(supportCatSelect.value);
+      const desc = supportDescInput.value.trim();
+      if (activeSupportMode === "complaint" && !desc) {
+        supportModalErr.textContent = "Please describe your issue.";
+        supportModalErr.hidden = false;
+        return;
+      }
+      supportModalSubmit.disabled = true;
+      const out = await postBillingJson(
+        "/api/complaints/",
+        {
+          session_id: sessionId,
+          category_id: categoryId,
+          description: desc,
+        },
+        supportModalErr
+      );
+      supportModalSubmit.disabled = false;
+      if (out) {
+        supportModal.hidden = true;
+        await fetchSessionStatus();
+      }
+    });
+  }
+
+  function renderSupportPanel(statusObj) {
+    if (!supportPanelEl) return;
+    supportPanelEl.textContent = "";
+    const canComplain = Boolean(statusObj.can_complain);
+    const list = statusObj.complaints || [];
+    const categories = statusObj.complaint_categories || [];
+    if (!canComplain && list.length === 0) return;
+
+    const card = document.createElement("article");
+    card.className = "bill-card";
+
+    const head = document.createElement("div");
+    head.className = "bill-card-head";
+    const h = document.createElement("h3");
+    h.className = "waiter-card-title";
+    h.textContent = "Service & Support";
+    head.appendChild(h);
+    card.appendChild(head);
+
+    if (canComplain) {
+      const btnGrid = document.createElement("div");
+      btnGrid.className = "support-actions-grid";
+
+      const callBtn = document.createElement("button");
+      callBtn.type = "button";
+      callBtn.className = "btn btn-secondary";
+      callBtn.disabled = Boolean(statusObj.has_open_call_waiter);
+      callBtn.textContent = statusObj.has_open_call_waiter ? "Waiter Called" : "Call Waiter";
+      callBtn.addEventListener("click", () => openSupportModal("call_waiter", categories));
+
+      const issueBtn = document.createElement("button");
+      issueBtn.type = "button";
+      issueBtn.className = "btn btn-secondary";
+      issueBtn.textContent = "Report Issue";
+      issueBtn.addEventListener("click", () => openSupportModal("complaint", categories));
+
+      btnGrid.append(callBtn, issueBtn);
+      card.appendChild(btnGrid);
+    }
+
+    if (list.length > 0) {
+      const itemsWrap = document.createElement("div");
+      itemsWrap.className = "support-list";
+      list.forEach((c) => {
+        const row = document.createElement("div");
+        row.className = "support-item-row";
+
+        const rHead = document.createElement("div");
+        rHead.className = "support-item-head";
+        const catEl = document.createElement("strong");
+        catEl.textContent = c.category_name;
+        const stBadge = document.createElement("span");
+        stBadge.className =
+          c.status === "resolved"
+            ? "waiter-badge waiter-badge--leaf"
+            : c.status === "acknowledged"
+            ? "waiter-badge waiter-badge--turmeric"
+            : "waiter-badge waiter-badge--steel";
+        stBadge.textContent = c.status_label;
+        rHead.append(catEl, stBadge);
+        row.appendChild(rHead);
+
+        if (c.description) {
+          const d = document.createElement("div");
+          d.className = "field-helper";
+          d.textContent = c.description;
+          row.appendChild(d);
+        }
+        if (c.resolution_note) {
+          const rn = document.createElement("div");
+          rn.className = "field-helper";
+          rn.textContent = `Staff note: ${c.resolution_note}`;
+          row.appendChild(rn);
+        }
+        itemsWrap.appendChild(row);
+      });
+      card.appendChild(itemsWrap);
+    }
+
+    supportPanelEl.appendChild(card);
   }
 
   function loadRazorpayCheckoutJs() {

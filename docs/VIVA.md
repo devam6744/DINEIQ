@@ -139,6 +139,23 @@ Scanning `/menu/<table_uuid>/` or `/takeaway/` never creates a `TableSession` an
 2. **Q: What happens if a customer pays online after a waiter already marked the bill paid in cash?**
    **A:** `settle_bill()` never double-credits loyalty points (`T-07`); `verify_checkout_payment()` / `handle_webhook_event()` detects the mismatch (`BR-36`), sets `needs_attention = True` with an audit note on the `Bill` for Admin review, and leaves customer balances intact.
 
+---
+
+## Phase 8: Per-Item Feedback, Complaints & Call Waiter
+
+### How It Works
+`orders/services/feedback.py` handles `POST /api/feedback/` for served, non-cancelled `OrderItem`s (`BR-39`), enforcing one rating per item (`OneToOneField` on `Feedback`) and scoping permissions (`owner` can rate any item in their session; `member` only their own items; strangers get `404`). `complaints/services.py` handles `POST /api/complaints/` (`BR-40`–`BR-42`) for open sessions and paid takeaway orders awaiting pickup, enforcing a mandatory description on complaints, optional note + single-open-request guard on `"Call Waiter"`, and rate limiting. Live status (`Open -> Acknowledged -> Resolved` + staff note) syncs back into `/menu/` every 9 seconds (`BR-43`).
+
+### Why It Was Designed This Way
+- **Analytics separation via `is_service_request` flag (`BR-41`, `T-16`):** Reusing `Complaint` for `"Call Waiter"` lets waiters manage everything in one priority queue while `get_real_complaints_queryset()` filters `category__is_service_request=False` so routine water/spoon calls never inflate complaint metrics.
+- **Polling guard while rating (`openRateItemId !== null`):** Prevents the 9-second status poll from resetting the inline star picker or erasing typed comments while the diner is reviewing a dish.
+
+### Likely Viva Questions & Answers
+1. **Q: Can a table member rate another guest's dish or call the waiter?**
+   **A:** Per `BR-39` and `BR-40`, any session participant can raise a complaint or call the waiter while the visit is active, whereas item ratings are strictly scoped: the table owner can rate any served item in the session, and a member can rate only items they ordered themselves.
+2. **Q: Why does a paid takeaway order still allow raising complaints until marked `Served`?**
+   **A:** Takeaway orders are prepaid before cooking (`BR-23`), so while food is still preparing or ready at the counter the customer may need to report delays or issues (`BR-40`), closing complaint submission once picked up (`served`).
+
 
 
 

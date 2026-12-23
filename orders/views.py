@@ -8,6 +8,7 @@ from django.views.decorators.http import require_http_methods
 from accounts.decorators import customer_required, get_authenticated_customer, staff_role_required
 from accounts.models import StaffUser
 from accounts.responses import json_error, json_ok
+from complaints.services import ComplaintError, raise_complaint_or_call, serialize_session_complaint
 from orders.models import Bill
 from orders.services.billing import (
     BillingError,
@@ -19,6 +20,7 @@ from orders.services.billing import (
     serialize_bill,
 )
 from orders.services.expiry import expire_stale
+from orders.services.feedback import FeedbackError, submit_item_feedback
 from orders.services.payments import (
     PaymentError,
     create_online_payment_order,
@@ -56,7 +58,7 @@ from orders.services.waiter import (
 )
 from menu.services.catalog import get_menu_sections
 from tables.models import Table, TableSession
-from tables.services.sessions import OPEN_SESSION_STATUSES, get_participant_session
+from tables.services.sessions import OPEN_SESSION_STATUSES, get_latest_trackable_session, get_participant_session
 
 
 @customer_required(api=True)
@@ -609,3 +611,73 @@ def api_reorder_view(request, order_id: int):
     except BillingError as exc:
         return json_error(exc.code, exc.message, status=exc.status)
     return json_ok(data)
+
+
+@customer_required(api=True)
+@require_http_methods(["POST"])
+def api_submit_feedback_view(request):
+    payload, err = _parse_json_object(request)
+    if err is not None:
+        return err
+    try:
+        fb = submit_item_feedback(
+            request.customer,
+            order_item_id=payload.get("order_item_id"),
+            rating=payload.get("rating"),
+            comment=str(payload.get("comment") or ""),
+            joined_session_id=request.session.get("joined_session_id"),
+        )
+    except FeedbackError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+    return json_ok(
+        {
+            "feedback": {
+                "id": fb.pk,
+                "order_item_id": fb.order_item_id,
+                "rating": fb.rating,
+                "comment": fb.comment,
+            }
+        },
+        status=201,
+    )
+
+
+@customer_required(api=True)
+@require_http_methods(["POST"])
+def api_raise_complaint_view(request):
+    expire_stale()
+    payload, err = _parse_json_object(request)
+    if err is not None:
+        return err
+
+    raw_sid = (payload.get("session_id") or "").strip()
+    if raw_sid:
+        try:
+            sid_uuid = uuid.UUID(raw_sid)
+        except (ValueError, TypeError, AttributeError):
+            return json_error("INVALID_SESSION_ID", "Invalid session_id.", status=400)
+        session = TableSession.objects.filter(pk=sid_uuid, customer=request.customer).first()
+        if session is None and str(request.session.get("joined_session_id")) == str(sid_uuid):
+            session = TableSession.objects.filter(pk=sid_uuid).first()
+        if session is None:
+            return json_error("NOT_FOUND", "Session not found.", status=404)
+    else:
+        session, _ = get_latest_trackable_session(request, request.customer)
+        if session is None:
+            return json_error(
+                "SESSION_CLOSED",
+                "Complaints require an active dining visit or pending takeaway pickup.",
+                status=409,
+            )
+
+    try:
+        comp = raise_complaint_or_call(
+            request.customer,
+            session,
+            category_id=payload.get("category_id"),
+            description=str(payload.get("description") or ""),
+        )
+    except ComplaintError as exc:
+        return json_error(exc.code, exc.message, status=exc.status)
+
+    return json_ok({"complaint": serialize_session_complaint(comp)}, status=201)
