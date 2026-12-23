@@ -1,7 +1,7 @@
 # DineIQ — Implementation Progress
 
-**Current Phase:** Phase 9 (Recommendations, Custom Admin Dashboard `/dashboard/`, Bestsellers, Day-End Report) — Completed
-**Next Phase:** Phase 10 (Optional LLM Layer) — Awaiting owner approval
+**Current Phase:** Phase 10 (Optional LLM Layer & User-Friendly AI Assistant) — Completed
+**Next Phase:** Phase 11 (Hardening, Security Review, Edge Cases, README, Demo Rehearsal) — Awaiting owner approval
 
 ## Decisions Made
 - **Waiter-assisted billing (BR-27 / BR-44):** Approved Option B. Waiter/Admin may request/generate a bill (`redeem_points=False` locked) **only** for waiter-assisted sessions where `placed_by_staff` is set on an order; normal phone sessions remain strictly owner-only per Blueprint Section 4.
@@ -49,10 +49,14 @@
   - `dashboard/` (`services.py`, `views.py`, `urls.py`, `management/commands/refresh_bestsellers.py`): custom Admin Analytics Dashboard (`/dashboard/`, `/dashboard/api/analytics/`), `refresh_bestsellers()` (`BR-48`: replaces old `Bestseller` tags with top 5 per category over 30 days), `get_day_end_report()` (`BR-49`: cash/online totals, cash by staff, cancellations, unpaid closed sessions, attention bills), and `/dashboard/qr/` + `/dashboard/qr/download/`.
   - `accounts/services/auth.py`: routed `Role.ADMIN` to `/dashboard/`; vendored `Chart.js` UMD offline at `static/vendor/chart.umd.min.js`.
   - Tests & browser check: `tests/test_phase9_analytics.py` (`BR-20`, `BR-47`–`BR-49`, `T-16`, permissions, QR download) passing and verified in headless browser at `1280x800` and `360x800` with zero CDN calls.
+- **Phase 10 (Optional LLM Layer & User-Friendly AI Assistant):**
+  - `menu/services/llm.py`: `query_llm_menu()` calls Gemini Interactions REST API (`gemini-3.5-flash-lite` via `x-goog-api-key` in git-ignored `.env`) with strict `5 s` timeout, structured JSON schema (`item_ids`, `reply`), zero customer personal data sent, and server-side validation dropping unknown or unavailable IDs (`BR-46`).
+  - `menu/services/catalog.py`: updated `search_assistant()` to try `query_llm_menu()` first when `LLM_ENABLED=True` and automatically fall back to `_keyword_search()` on timeout, error, quota exhaustion, or `LLM_ENABLED=False`, preserving the `10 queries/min` rate limit.
+  - Stitch AI Assistant UX (`templates/menu/menu.html`, `static/js/menu-cart.js`, `static/css/dineiq.css`): added `"Ask AI"` topbar quick-jump button, wrapped 1-tap quick prompt chips (`Spicy veg starter`, `Under ₹200`, `Refreshing drink`, `Chef special`), `AI Match` / `Smart Search` badge, thumbnails, and `+ Add (qty)` controls using `textContent` only.
+  - Tests & browser check: `tests/test_phase10_llm.py` (`BR-46`, timeout/HTTP fallback, ID filtering, no personal data, 10/min rate limit) + live Gemini call + browser check at `360x800` and `1280x800` passed.
 
 ## Pending
-- Phase 10: Optional LLM layer (`BR-46`: 5 s timeout, fallback to keywords, server validates available IDs, no personal data, 10/min rate limit).
-- Phase 11: Hardening, Section 11 & 12 audit, README, and removing temporary `DEBUG` quick-access + switching `OTP_MODE` back to `console`.
+- Phase 11: Final hardening — Section 11 & 12 audit, README update, demo rehearsal, removing temporary `DEBUG` quick-login routes, and switching `OTP_MODE` back to `console` in `.env` per owner plan.
 
 ## Known Issues / Notes
 - On Windows without GTK/Pango runtime (`libgobject-2.0-0`), WeasyPrint raises `OSError` and `/bills/<id>/pdf/` cleanly falls back to the print-friendly HTML invoice (`templates/orders/invoice.html`) per `BR-37` & Section 16; WeasyPrint PDF generation is also covered with mocked WeasyPrint in `tests/test_phase7_billing.py`.

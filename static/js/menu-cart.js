@@ -1189,67 +1189,124 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Keyword AI Dish Finder (BR-45, textContent only)
-  if (aiForm) {
-    aiForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const query = aiInput.value.trim();
-      aiList.textContent = "";
-      aiSummary.textContent = "Searching menu...";
-      aiPanel.hidden = false;
+  // User-friendly AI Dish Assistant (BR-45, BR-46, textContent only)
+  const aiJumpBtn = document.getElementById("ai-jump-btn");
+  const aiSubmitBtn = document.getElementById("ai-submit-btn");
+  const aiModeBadge = document.getElementById("ai-mode-badge");
 
-      try {
-        const res = await fetch("/api/assistant/", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-CSRFToken": csrfToken,
-          },
-          body: JSON.stringify({ query, lang }),
-        });
-        const payload = await res.json();
-        if (!res.ok || !payload.ok) {
-          aiSummary.textContent = payload?.error?.message || "Search failed. Please try again.";
-          return;
-        }
-        aiSummary.textContent = payload.data.summary;
-        (payload.data.items || []).forEach((it) => {
-          const row = document.createElement("div");
-          row.className = "cart-line-row";
-
-          const info = document.createElement("div");
-          const nm = document.createElement("strong");
-          nm.textContent = `${it.name} · ${formatINR(it.price)}`;
-          info.appendChild(nm);
-          if (it.description) {
-            const desc = document.createElement("div");
-            desc.className = "field-helper";
-            desc.textContent = it.description;
-            info.appendChild(desc);
-          }
-
-          const add = document.createElement("button");
-          add.type = "button";
-          add.className = "add-btn";
-          add.textContent = "+ Add";
-          add.addEventListener("click", () => {
-            const cur = cart.get(it.id);
-            updateCartQty(it.id, (cur ? cur.quantity : 0) + 1);
-          });
-
-          row.append(info, add);
-          aiList.appendChild(row);
-        });
-      } catch (_err) {
-        aiSummary.textContent = "Network error during search. Try again.";
-      }
+  if (aiJumpBtn && aiInput) {
+    aiJumpBtn.addEventListener("click", () => {
+      aiInput.scrollIntoView({ behavior: "smooth", block: "center" });
+      window.setTimeout(() => aiInput.focus(), 250);
     });
   }
+
+  async function runAssistantSearch(rawQuery) {
+    if (!aiForm) return;
+    const query = (rawQuery || "").trim();
+    aiList.textContent = "";
+    aiSummary.textContent = "Finding the best available dishes...";
+    if (aiModeBadge) aiModeBadge.hidden = true;
+    aiPanel.hidden = false;
+    if (aiSubmitBtn) {
+      aiSubmitBtn.disabled = true;
+      aiSubmitBtn.textContent = "Thinking...";
+    }
+
+    try {
+      const res = await fetch("/api/assistant/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({ query, lang }),
+      });
+      const payload = await res.json();
+      if (!res.ok || !payload.ok) {
+        aiSummary.textContent = payload?.error?.message || "Search failed. Please try again.";
+        return;
+      }
+
+      if (aiModeBadge) {
+        aiModeBadge.textContent = payload.data.source === "llm" ? "AI Match" : "Smart Search";
+        aiModeBadge.hidden = false;
+      }
+      aiSummary.textContent = payload.data.summary;
+
+      (payload.data.items || []).forEach((it) => {
+        const row = document.createElement("div");
+        row.className = "ai-result-card";
+
+        if (it.image_url) {
+          const thumb = document.createElement("img");
+          thumb.src = it.image_url;
+          thumb.alt = it.name;
+          thumb.width = 48;
+          thumb.height = 48;
+          thumb.className = "ai-result-thumb";
+          row.appendChild(thumb);
+        }
+
+        const info = document.createElement("div");
+        info.className = "ai-result-info";
+        const nm = document.createElement("strong");
+        nm.textContent = `${it.name} · ${formatINR(it.price)}`;
+        info.appendChild(nm);
+        if (it.description) {
+          const desc = document.createElement("div");
+          desc.className = "field-helper";
+          desc.textContent = it.description;
+          info.appendChild(desc);
+        }
+
+        const add = document.createElement("button");
+        add.type = "button";
+        add.className = "add-btn";
+        const syncAddLabel = () => {
+          const curQty = cart.get(it.id)?.quantity || 0;
+          add.textContent = curQty > 0 ? `+ Add (${curQty})` : "+ Add";
+        };
+        syncAddLabel();
+        add.addEventListener("click", () => {
+          const cur = cart.get(it.id);
+          updateCartQty(it.id, (cur ? cur.quantity : 0) + 1);
+          syncAddLabel();
+        });
+
+        row.append(info, add);
+        aiList.appendChild(row);
+      });
+    } catch (_err) {
+      aiSummary.textContent = "Network error during search. Try again.";
+    } finally {
+      if (aiSubmitBtn) {
+        aiSubmitBtn.disabled = false;
+        aiSubmitBtn.textContent = "Ask AI";
+      }
+    }
+  }
+
+  if (aiForm) {
+    aiForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      runAssistantSearch(aiInput.value);
+    });
+  }
+
+  document.querySelectorAll("[data-ai-prompt]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      if (!aiInput) return;
+      aiInput.value = chip.dataset.aiPrompt || "";
+      runAssistantSearch(aiInput.value);
+    });
+  });
 
   if (aiClearBtn) {
     aiClearBtn.addEventListener("click", () => {
       aiInput.value = "";
       aiPanel.hidden = true;
+      if (aiModeBadge) aiModeBadge.hidden = true;
       aiList.textContent = "";
     });
   }
