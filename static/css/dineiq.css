@@ -2091,3 +2091,124 @@ a:hover {
 .history-item-row {
   margin-bottom: 6px;
 }
+
+/* =========================================================
+   Phase 9 — Cart Recommendations & Admin Analytics Dashboard
+   ========================================================= */
+.cart-recs-wrap {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-steel);
+}
+
+.cart-recs-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-leaf);
+  margin-bottom: 8px;
+}
+
+.cart-recs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cart-rec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.dash-filter-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dash-date-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dash-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dash-kpi-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dash-kpi-val {
+  font-size: 1.625rem;
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.dash-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.dash-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dash-canvas-wrap {
+  position: relative;
+  height: 240px;
+  width: 100%;
+}
+
+.dash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dash-row-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #F8FAF9;
+  border: 1px solid var(--color-steel);
+  font-size: 0.9375rem;
+}
+
+.dash-qr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+}

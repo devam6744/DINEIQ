@@ -1,0 +1,130 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Admin Analytics — DineIQ</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/dineiq-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/dineiq.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#dash-main">Skip to analytics</a>
+  <div id="admin-dash-app" class="kds-shell">
+    <header class="kds-topbar">
+      <div class="kds-topbar-inner">
+        <div class="kds-brand-group">
+          <a class="brand-link" href="/dashboard/">
+            <img src="{% static 'img/dineiq-logo.svg' %}" alt="" width="34" height="34">
+            <span>DineIQ</span>
+          </a>
+          <span class="tag-pill">Admin</span>
+        </div>
+
+        <nav class="kds-tabs" aria-label="Admin sections">
+          <a href="/dashboard/" class="kds-tab-btn is-active" style="text-decoration:none;display:inline-flex;align-items:center;">Analytics</a>
+          <a href="/dashboard/day-end/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Day-End Report</a>
+          <a href="/dashboard/qr/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">QR Codes</a>
+          <a href="/kitchen/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Kitchen</a>
+          <a href="/waiter/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Waiter</a>
+          <a href="/admin/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Menu &amp; Staff CRUD</a>
+        </nav>
+
+        <div class="kds-actions-group">
+          <button type="button" id="dash-refresh-bestsellers" class="btn btn-primary" style="min-height:42px;padding:8px 14px;width:auto;">
+            Refresh Bestsellers
+          </button>
+          <form method="post" action="/staff/logout/">
+            {% csrf_token %}
+            <button type="submit" class="kds-tool-btn">Sign Out ({{ staff_user.username }})</button>
+          </form>
+        </div>
+      </div>
+    </header>
+
+    <main id="dash-main" class="kds-main">
+      <div id="dash-alert" class="alert alert-success" role="status" hidden></div>
+      <div id="dash-error" class="alert alert-error" role="alert" hidden></div>
+
+      <section class="dash-filter-bar" aria-label="Date range filter">
+        <div>
+          <h1 class="card-title">Restaurant Analytics</h1>
+          <p class="field-helper">Revenue counts paid bills only · Call Waiter excluded from complaints</p>
+        </div>
+        <form id="dash-date-form" class="dash-date-form">
+          <div>
+            <label class="field-label" for="dash-start">From</label>
+            <input id="dash-start" type="date" class="field-input" value="{{ initial_analytics.start_date }}">
+          </div>
+          <div>
+            <label class="field-label" for="dash-end">To</label>
+            <input id="dash-end" type="date" class="field-input" value="{{ initial_analytics.end_date }}">
+          </div>
+          <button type="submit" class="btn btn-primary" style="min-height:44px;width:auto;padding:0 18px;">Apply</button>
+        </form>
+      </section>
+
+      <section class="dash-kpi-grid" aria-label="Key metrics">
+        <article class="dash-kpi-card">
+          <span class="field-helper">Paid Revenue</span>
+          <strong id="kpi-revenue" class="dash-kpi-val tabular-nums">₹{{ initial_analytics.summary.total_revenue }}</strong>
+          <span id="kpi-split" class="field-helper">Cash ₹{{ initial_analytics.summary.cash_revenue }} · Online ₹{{ initial_analytics.summary.online_revenue }}</span>
+        </article>
+        <article class="dash-kpi-card">
+          <span class="field-helper">Paid Bills</span>
+          <strong id="kpi-bills" class="dash-kpi-val tabular-nums">{{ initial_analytics.summary.paid_bills }}</strong>
+          <span id="kpi-avg" class="field-helper">Avg Bill: ₹{{ initial_analytics.summary.avg_bill }}</span>
+        </article>
+        <article class="dash-kpi-card">
+          <span class="field-helper">Complaints</span>
+          <strong id="kpi-complaints" class="dash-kpi-val tabular-nums">{{ initial_analytics.summary.real_complaints_count }}</strong>
+          <span class="field-helper">Excludes Call Waiter</span>
+        </article>
+        <article class="dash-kpi-card">
+          <span class="field-helper">Bills Needing Attention</span>
+          <strong id="kpi-attention" class="dash-kpi-val tabular-nums">{{ initial_analytics.summary.attention_count }}</strong>
+          <span class="field-helper">Payment / state anomalies</span>
+        </article>
+      </section>
+
+      <section class="dash-charts-grid">
+        <article class="dash-panel">
+          <h2 class="section-title">Daily Paid Revenue</h2>
+          <div class="dash-canvas-wrap">
+            <canvas id="dash-revenue-chart"></canvas>
+          </div>
+        </article>
+
+        <article class="dash-panel">
+          <h2 class="section-title">Top Selling Dishes</h2>
+          <div class="dash-canvas-wrap">
+            <canvas id="dash-top-chart"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <section class="dash-charts-grid">
+        <article class="dash-panel">
+          <h2 class="section-title">Worst / Lowest-Selling Items</h2>
+          <div id="dash-worst-list" class="dash-list"></div>
+        </article>
+
+        <article class="dash-panel">
+          <h2 class="section-title">Complaints by Category</h2>
+          <div id="dash-complaints-list" class="dash-list"></div>
+        </article>
+      </section>
+
+      <section class="dash-panel" style="margin-top:16px;">
+        <h2 class="section-title">Bills Needing Attention</h2>
+        <div id="dash-attention-list" class="dash-list"></div>
+      </section>
+    </main>
+  </div>
+
+  {{ initial_analytics|json_script:"dash-initial-json" }}
+  <script src="{% static 'vendor/chart.umd.min.js' %}" defer></script>
+  <script src="{% static 'js/admin-dashboard.js' %}" defer></script>
+</body>
+</html>

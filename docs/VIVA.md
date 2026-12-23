@@ -156,6 +156,23 @@ Scanning `/menu/<table_uuid>/` or `/takeaway/` never creates a `TableSession` an
 2. **Q: Why does a paid takeaway order still allow raising complaints until marked `Served`?**
    **A:** Takeaway orders are prepaid before cooking (`BR-23`), so while food is still preparing or ready at the counter the customer may need to report delays or issues (`BR-40`), closing complaint submission once picked up (`served`).
 
+---
+
+## Phase 9: Recommendations, Custom Admin Analytics, Bestsellers & Day-End Report
+
+### How It Works
+`recommendations/services.py` powers `GET /api/recommendations/` by reading `ItemCombination` counts (incremented once when kitchen accepts an order per `BR-19`), excluding items already in the cart or out of stock, and returning up to 3 suggestions inside the `/menu/` cart drawer (`BR-20`). `dashboard/services.py` aggregates paid bills (`BR-47`), non-cancelled item quantities from paid sessions, real complaints excluding `Call Waiter` (`T-16`), and flagged `needs_attention` bills into `/dashboard/` using vendored offline `Chart.js` (`static/vendor/chart.umd.min.js`). `refresh_bestsellers` (`BR-48`) replaces old `Bestseller` tags with the top 5 items per category over 30 days, and `/dashboard/day-end/` (`BR-49`) reconciles cash per staff member, online totals, cancellations, and unpaid closed sessions.
+
+### Why It Was Designed This Way
+- **Vendored `Chart.js` in `static/vendor/` instead of CDN:** College vivas and restaurant LAN demos can lose internet access; hosting `chart.umd.min.js` locally guarantees analytics charts work 100% offline.
+- **Timezone-aware `[start_dt, end_dt]` filtering instead of `__date` lookups:** SQLite stores UTC timestamps when `USE_TZ=True`; explicit local IST day boundaries prevent midnight boundary miscounts between UTC and IST (`Asia/Kolkata`).
+
+### Likely Viva Questions & Answers
+1. **Q: Why does revenue on `/dashboard/` only count `Bill` rows with `payment_status='paid'` rather than summing all `Order`s?**
+   **A:** Pending, cancelled, or walkout orders do not represent settled cash/online income (`BR-47`); counting only `paid` `Bill`s ensures revenue matches actual bank/cash drawer totals on the Day-End Report (`BR-49`).
+2. **Q: How are recommendations calculated without running slow joins on every menu load?**
+   **A:** Co-occurrence counts are incrementally maintained in `ItemCombination` when orders are accepted (`F("count") + 1`), so `/api/recommendations/` only scans small pre-aggregated pair counts when the customer opens their cart (`BR-20`).
+
 
 
 

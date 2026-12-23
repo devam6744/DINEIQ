@@ -1,7 +1,7 @@
 # DineIQ — Implementation Progress
 
-**Current Phase:** Phase 8 (Feedback, Complaints & Call Waiter) — Completed
-**Next Phase:** Phase 9 (Recommendations, Custom Admin Dashboard `/dashboard/`, Bestsellers, Day-End Report) — Awaiting owner approval
+**Current Phase:** Phase 9 (Recommendations, Custom Admin Dashboard `/dashboard/`, Bestsellers, Day-End Report) — Completed
+**Next Phase:** Phase 10 (Optional LLM Layer) — Awaiting owner approval
 
 ## Decisions Made
 - **Waiter-assisted billing (BR-27 / BR-44):** Approved Option B. Waiter/Admin may request/generate a bill (`redeem_points=False` locked) **only** for waiter-assisted sessions where `placed_by_staff` is set on an order; normal phone sessions remain strictly owner-only per Blueprint Section 4.
@@ -44,10 +44,15 @@
   - `orders/services/ordering.py` & `orders/services/billing.py`: updated order/history serializers to surface `can_rate`, `feedback`, live `complaints`, `has_open_call_waiter`, and `can_complain`.
   - Routes & Stitch UI: `/api/feedback/`, `/api/complaints/`, inline 1–5 SVG star rating controls on `/menu/` and `/orders/history/`, and `Service & Support` live Call Waiter / Report Issue card on `/menu/` synced with `/waiter/`.
   - Tests & browser check: `tests/test_phase8_feedback.py` (`BR-39`–`BR-43`, `T-16`) passing and verified at `360x800` and `1280x800`.
+- **Phase 9 (Recommendations, Custom Admin Dashboard, Bestsellers, Day-End Report & QR Downloads):**
+  - `recommendations/services.py` + `recommendations/views.py` + `recommendations/urls.py`: `GET /api/recommendations/` (`BR-20`: scores `ItemCombination` pairs, excludes cart items and out-of-stock dishes, falls back to tagged/popular available dishes, max 3); wired into `/menu/` cart bottom sheet (`Pairs well with your order`).
+  - `dashboard/` (`services.py`, `views.py`, `urls.py`, `management/commands/refresh_bestsellers.py`): custom Admin Analytics Dashboard (`/dashboard/`, `/dashboard/api/analytics/`), `refresh_bestsellers()` (`BR-48`: replaces old `Bestseller` tags with top 5 per category over 30 days), `get_day_end_report()` (`BR-49`: cash/online totals, cash by staff, cancellations, unpaid closed sessions, attention bills), and `/dashboard/qr/` + `/dashboard/qr/download/`.
+  - `accounts/services/auth.py`: routed `Role.ADMIN` to `/dashboard/`; vendored `Chart.js` UMD offline at `static/vendor/chart.umd.min.js`.
+  - Tests & browser check: `tests/test_phase9_analytics.py` (`BR-20`, `BR-47`–`BR-49`, `T-16`, permissions, QR download) passing and verified in headless browser at `1280x800` and `360x800` with zero CDN calls.
 
 ## Pending
-- Phase 9: Recommendations UI on `/menu/`, Custom Admin Dashboard (`/dashboard/`), Analytics, Bestseller Refresh & Day-End Report (`BR-20`, `BR-47`–`BR-49`, `T-16`).
-- Phases 10–11 per Blueprint Section 14 (optional LLM layer + Phase 11 security hardening).
+- Phase 10: Optional LLM layer (`BR-46`: 5 s timeout, fallback to keywords, server validates available IDs, no personal data, 10/min rate limit).
+- Phase 11: Hardening, Section 11 & 12 audit, README, and removing temporary `DEBUG` quick-access + switching `OTP_MODE` back to `console`.
 
 ## Known Issues / Notes
 - On Windows without GTK/Pango runtime (`libgobject-2.0-0`), WeasyPrint raises `OSError` and `/bills/<id>/pdf/` cleanly falls back to the print-friendly HTML invoice (`templates/orders/invoice.html`) per `BR-37` & Section 16; WeasyPrint PDF generation is also covered with mocked WeasyPrint in `tests/test_phase7_billing.py`.

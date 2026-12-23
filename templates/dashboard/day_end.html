@@ -1,0 +1,124 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Day-End Report — DineIQ Admin</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/dineiq-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/dineiq.css' %}">
+</head>
+<body>
+  <div class="kds-shell">
+    <header class="kds-topbar">
+      <div class="kds-topbar-inner">
+        <div class="kds-brand-group">
+          <a class="brand-link" href="/dashboard/">
+            <img src="{% static 'img/dineiq-logo.svg' %}" alt="" width="34" height="34">
+            <span>DineIQ</span>
+          </a>
+          <span class="tag-pill">Day-End</span>
+        </div>
+        <nav class="kds-tabs" aria-label="Admin sections">
+          <a href="/dashboard/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Analytics</a>
+          <a href="/dashboard/day-end/" class="kds-tab-btn is-active" style="text-decoration:none;display:inline-flex;align-items:center;">Day-End Report</a>
+          <a href="/dashboard/qr/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">QR Codes</a>
+        </nav>
+        <div class="kds-actions-group">
+          <button type="button" class="btn btn-secondary" onclick="window.print()" style="min-height:42px;width:auto;padding:8px 14px;">Print Report</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="kds-main">
+      <section class="dash-filter-bar">
+        <div>
+          <h1 class="card-title">Day-End Reconciliation · {{ report.date }}</h1>
+          <p class="field-helper">Cash &amp; online settlements, staff cash totals, cancellations, and walkouts</p>
+        </div>
+        <form method="get" class="dash-date-form">
+          <div>
+            <label class="field-label" for="dayend-date">Report Date</label>
+            <input id="dayend-date" name="date" type="date" class="field-input" value="{{ report.date }}">
+          </div>
+          <button type="submit" class="btn btn-primary" style="min-height:44px;width:auto;padding:0 18px;">Load</button>
+        </form>
+      </section>
+
+      <section class="dash-kpi-grid">
+        <article class="dash-kpi-card">
+          <span class="field-helper">Grand Total</span>
+          <strong class="dash-kpi-val tabular-nums">₹{{ report.grand_total }}</strong>
+          <span class="field-helper">{{ report.paid_bills_count }} settled bills</span>
+        </article>
+        <article class="dash-kpi-card">
+          <span class="field-helper">Cash Collected</span>
+          <strong class="dash-kpi-val tabular-nums">₹{{ report.cash_total }}</strong>
+        </article>
+        <article class="dash-kpi-card">
+          <span class="field-helper">Online Verified</span>
+          <strong class="dash-kpi-val tabular-nums">₹{{ report.online_total }}</strong>
+        </article>
+        <article class="dash-kpi-card">
+          <span class="field-helper">Attention Flags</span>
+          <strong class="dash-kpi-val tabular-nums">{{ report.attention_bills|length }}</strong>
+        </article>
+      </section>
+
+      <section class="dash-charts-grid">
+        <article class="dash-panel">
+          <h2 class="section-title">Cash Collected by Staff</h2>
+          {% if report.cash_by_staff %}
+          <div class="dash-list">
+            {% for row in report.cash_by_staff %}
+            <div class="dash-row-item">
+              <span><strong>{{ row.username }}</strong> · {{ row.count }} bill{{ row.count|pluralize }}</span>
+              <strong class="tabular-nums">₹{{ row.total }}</strong>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="field-helper">No cash collections recorded on {{ report.date }}.</p>
+          {% endif %}
+        </article>
+
+        <article class="dash-panel">
+          <h2 class="section-title">Unpaid Closed Sessions</h2>
+          {% if report.unpaid_closed_sessions %}
+          <div class="dash-list">
+            {% for s in report.unpaid_closed_sessions %}
+            <div class="dash-row-item">
+              <div>
+                <strong>{{ s.location }}</strong> · {{ s.customer }}
+                <div class="field-helper">Closed by {{ s.closed_by }} · {{ s.reason }}</div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="field-helper">No unpaid closed sessions on {{ report.date }}.</p>
+          {% endif %}
+        </article>
+      </section>
+
+      <section class="dash-panel" style="margin-top:16px;">
+        <h2 class="section-title">Cancellations &amp; Rejections</h2>
+        {% if report.cancellations %}
+        <div class="dash-list">
+          {% for c in report.cancellations %}
+          <div class="dash-row-item">
+            <div>
+              <strong>{{ c.kind }}: {{ c.ref }}</strong> ({{ c.location }})
+              <div class="field-helper">By {{ c.by }} · {{ c.reason }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="field-helper">Zero cancellations recorded on {{ report.date }}.</p>
+        {% endif %}
+      </section>
+    </main>
+  </div>
+</body>
+</html>
