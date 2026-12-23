@@ -173,6 +173,23 @@ Scanning `/menu/<table_uuid>/` or `/takeaway/` never creates a `TableSession` an
 2. **Q: How are recommendations calculated without running slow joins on every menu load?**
    **A:** Co-occurrence counts are incrementally maintained in `ItemCombination` when orders are accepted (`F("count") + 1`), so `/api/recommendations/` only scans small pre-aggregated pair counts when the customer opens their cart (`BR-20`).
 
+---
+
+## Phase 10: Optional Gemini LLM Layer & Keyword Fallback (`BR-46`)
+
+### How It Works
+When `LLM_ENABLED=True` and `LLM_API_KEY` is configured in `.env`, `menu/services/catalog.py` calls `menu/services/llm.py:query_llm_menu()` (`gemini-3.5-flash-lite` over the Gemini Interactions REST endpoint with a strict `5 s` timeout). Only anonymized available menu items (`id`, `name`, `category`, `food_type`, `price`, `tags`, short `description`) and the guest's search query are sent—never phone numbers, names, or session IDs. The server validates returned IDs against `is_available=True`, drops any unknown or out-of-stock IDs, renders all text via `textContent`, and falls back automatically to `_keyword_search()` on any network error, timeout, or quota failure.
+
+### Why It Was Designed This Way
+- **Server-side ID whitelist instead of trusting LLM text/prices:** An LLM can hallucinate dish names, wrong prices, or sold-out items; having the model return `item_ids` and hydrating cards from Django's database prevents price or availability hallucinations (`BR-46`).
+- **Standard library `urllib.request` instead of extra SDK dependencies:** Keeps `requirements.txt` lean and predictable for offline viva demos while enforcing an exact 5-second socket timeout.
+
+### Likely Viva Questions & Answers
+1. **Q: What happens during a demo if internet fails or the Gemini free-tier quota is exceeded?**
+   **A:** `query_llm_menu()` catches network/HTTP/timeout exceptions (`timeout=5`), logs a warning without exposing the API key, and returns `None`, so `search_assistant()` seamlessly falls back to `_keyword_search()` with HTTP `200` (`BR-46`).
+2. **Q: How do you protect customer privacy when calling the external Gemini API?**
+   **A:** `query_llm_menu()` constructs the prompt exclusively from public menu catalog fields and the dish query; `Customer.phone_number`, `Customer.name`, and `TableSession.id` are never included in the request payload (`BR-46`, Section 11).
+
 
 
 

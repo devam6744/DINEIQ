@@ -2212,3 +2212,66 @@ a:hover {
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 16px;
 }
+
+/* =========================================================
+   Phase 10 — User-Friendly AI Dish Assistant
+   ========================================================= */
+.ai-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--color-leaf);
+  background: var(--color-leaf-soft);
+  color: var(--color-leaf);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ai-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ai-card-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.ai-prompt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.ai-chip {
+  min-height: 36px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.ai-result-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-steel);
+}
+
+.ai-result-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.ai-result-info {
+  flex: 1;
+  min-width: 0;
+}

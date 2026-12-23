@@ -8,6 +8,7 @@ from django.templatetags.static import static
 from django.utils import timezone
 
 from menu.models import Category, MenuItem
+from menu.services.llm import query_llm_menu
 
 ASSISTANT_RATE_LIMIT = 10
 ASSISTANT_RATE_WINDOW_SECONDS = 60
@@ -121,17 +122,7 @@ def _check_assistant_rate_limit(customer_id: int) -> None:
     cache.set(key, record, timeout=ttl)
 
 
-def search_assistant(customer, query: str, lang: str = "en") -> dict:
-    """
-    Keyword search over item names, descriptions, categories, and tags (BR-45).
-    Returns only currently available items and enforces 10 queries/min per customer.
-    """
-    _check_assistant_rate_limit(customer.pk)
-    lang = normalize_language(lang)
-    raw_query = (query or "").strip()
-    if not raw_query:
-        return {"source": "keyword", "summary": "Type a dish, ingredient, or tag (e.g. spicy, paneer, sweet).", "items": []}
-
+def _keyword_search(available_items: list[MenuItem], raw_query: str, lang: str) -> dict:
     # Optional price ceiling hint like "under 200" or "below 150"
     max_price: Decimal | None = None
     price_match = re.search(r"\b(?:under|below|less than)\s+(\d{2,5})\b", raw_query.lower())
@@ -142,12 +133,6 @@ def search_assistant(customer, query: str, lang: str = "en") -> dict:
         cleaned = raw_query.lower()
 
     tokens = [tok for tok in re.findall(r"[\w\u0900-\u097F]+", cleaned) if tok not in {"food", "dish", "items", "item", "me"}]
-
-    available_items = (
-        MenuItem.objects.filter(is_available=True)
-        .select_related("category")
-        .prefetch_related("translations", "item_tags__tag")
-    )
 
     scored: list[tuple[int, dict]] = []
     for item in available_items:
@@ -187,3 +172,39 @@ def search_assistant(customer, query: str, lang: str = "en") -> dict:
         else "No available dishes matched that search. Try 'paneer', 'spicy', 'tandoor', or 'sweet'."
     )
     return {"source": "keyword", "summary": summary, "items": matches}
+
+
+def search_assistant(customer, query: str, lang: str = "en") -> dict:
+    """
+    AI Dish Finder over available menu items only (BR-45, BR-46).
+    Tries optional LLM first (5s timeout, zero personal data, server validates IDs),
+    falling back seamlessly to keyword search on any error or empty valid match.
+    """
+    _check_assistant_rate_limit(customer.pk)
+    lang = normalize_language(lang)
+    raw_query = (query or "").strip()
+    if not raw_query:
+        return {"source": "keyword", "summary": "Type a dish, ingredient, or mood (e.g. spicy veg, under 200, sweet).", "items": []}
+
+    available_items = list(
+        MenuItem.objects.filter(is_available=True)
+        .select_related("category")
+        .prefetch_related("translations", "item_tags__tag")
+    )
+
+    serialized_by_id = {
+        item.pk: serialize_menu_item(item, lang=lang)
+        for item in available_items
+    }
+    llm_result = query_llm_menu(raw_query, list(serialized_by_id.values()), lang=lang)
+    if llm_result is not None:
+        valid_ids, reply = llm_result
+        if valid_ids:
+            matches = [serialized_by_id[mid] for mid in valid_ids]
+            return {
+                "source": "llm",
+                "summary": reply or f"AI picked {len(matches)} available dish(es) for you.",
+                "items": matches,
+            }
+
+    return _keyword_search(available_items, raw_query, lang)
