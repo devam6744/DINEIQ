@@ -52,5 +52,5 @@ def get_staff_home_url(user: StaffUser) -> str:
     if user.role == StaffUser.Role.WAITER:
         return "/waiter/"
     if user.role == StaffUser.Role.ADMIN:
-        return "/staff/"
+        return "/dashboard/"
     return "/staff/"

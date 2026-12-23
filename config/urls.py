@@ -9,6 +9,8 @@ urlpatterns = [
     path("", include("tables.urls")),
     path("", include("menu.urls")),
     path("", include("orders.urls")),
+    path("", include("recommendations.urls")),
+    path("", include("dashboard.urls")),
 ]
 
 if settings.DEBUG:

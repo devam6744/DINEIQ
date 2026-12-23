@@ -33,6 +33,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const cartBackdrop = document.getElementById("cart-sheet-backdrop");
   const closeCartBtn = document.getElementById("close-cart-btn");
   const cartLinesEl = document.getElementById("cart-lines");
+  const cartRecsWrap = document.getElementById("cart-recs-wrap");
+  const cartRecsList = document.getElementById("cart-recs-list");
   const cartErrorEl = document.getElementById("cart-error");
   const placeOrderBtn = document.getElementById("place-order-btn");
   const parcelCheckbox = document.getElementById("parcel-checkbox");
@@ -217,6 +219,52 @@ document.addEventListener("DOMContentLoaded", () => {
       row.append(left, box);
       cartLinesEl.appendChild(row);
     });
+    fetchCartRecommendations();
+  }
+
+  async function fetchCartRecommendations() {
+    if (!cartRecsWrap || !cartRecsList) return;
+    if (cart.size === 0) {
+      cartRecsWrap.hidden = true;
+      cartRecsList.textContent = "";
+      return;
+    }
+    const ids = Array.from(cart.keys()).join(",");
+    try {
+      const res = await fetch(`/api/recommendations/?cart_ids=${encodeURIComponent(ids)}&lang=${encodeURIComponent(lang)}`);
+      if (!res.ok) return;
+      const payload = await res.json();
+      const recs = payload?.data?.recommendations || [];
+      cartRecsList.textContent = "";
+      if (recs.length === 0) {
+        cartRecsWrap.hidden = true;
+        return;
+      }
+      recs.forEach((rec) => {
+        const row = document.createElement("div");
+        row.className = "cart-rec-row";
+
+        const info = document.createElement("div");
+        const nm = document.createElement("strong");
+        nm.textContent = `${rec.name} · ${formatINR(rec.price)}`;
+        const why = document.createElement("div");
+        why.className = "field-helper";
+        why.textContent = rec.reason || "Recommended pairing";
+        info.append(nm, why);
+
+        const addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.className = "add-btn";
+        addBtn.textContent = "+ Add";
+        addBtn.addEventListener("click", () => updateCartQty(rec.id, 1));
+
+        row.append(info, addBtn);
+        cartRecsList.appendChild(row);
+      });
+      cartRecsWrap.hidden = false;
+    } catch (_e) {
+      // Recommendations are optional enhancements; ignore silent errors
+    }
   }
 
   function updateCartQty(itemId, nextQty) {
