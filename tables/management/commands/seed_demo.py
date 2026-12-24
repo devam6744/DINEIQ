@@ -1,13 +1,20 @@
 import secrets
-from decimal import Decimal
+import uuid
+from datetime import timedelta
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
 
-from accounts.models import StaffUser
-from complaints.models import ComplaintCategory
+from accounts.models import Customer, StaffUser
+from complaints.models import Complaint, ComplaintCategory
+from dashboard.services import refresh_bestsellers
 from menu.models import Category, MenuItem, MenuItemTag, MenuItemTranslation, Tag
-from tables.models import Table
+from orders.models import Bill, Feedback, Order, OrderItem
+from recommendations.models import ItemCombination
+from tables.models import Table, TableSession
 from tables.qr import generate_all_qr_codes
 
 DEMO_STAFF = [
@@ -303,6 +310,8 @@ class Command(BaseCommand):
                 defaults={"is_service_request": is_service_request},
             )
 
+        seeded_analytics = _seed_demo_analytics()
+
         self.stdout.write(self.style.SUCCESS("DineIQ demo seed complete."))
         if created_credentials:
             self.stdout.write("Demo staff credentials (printed once):")
@@ -310,3 +319,271 @@ class Command(BaseCommand):
                 self.stdout.write(f"  {role}: username={username} password={password}")
         else:
             self.stdout.write("Demo staff accounts already existed; passwords unchanged.")
+        if seeded_analytics:
+            self.stdout.write("Seeded historical paid orders, bills, feedback, complaints, and bestseller tags.")
+        else:
+            self.stdout.write("Historical demo analytics already present; kept existing records intact.")
+
+
+def _seed_demo_analytics() -> bool:
+    """Populate idempotent historical paid orders/bills/ratings/complaints while leaving tables free."""
+    if Bill.objects.filter(invoice_number__startswith="DIQ-SEED-").exists():
+        return False
+
+    waiter = StaffUser.objects.filter(role=StaffUser.Role.WAITER).order_by("id").first()
+    kitchen = StaffUser.objects.filter(role=StaffUser.Role.KITCHEN).order_by("id").first()
+    admin = StaffUser.objects.filter(role=StaffUser.Role.ADMIN).order_by("id").first()
+    tables_by_num = {t.table_number: t for t in Table.objects.all()}
+
+    items_by_name: dict[str, MenuItem] = {}
+    for tr in MenuItemTranslation.objects.filter(language_code="en").select_related("menu_item"):
+        items_by_name[tr.name] = tr.menu_item
+
+    def _get_item(name: str) -> MenuItem | None:
+        return items_by_name.get(name)
+
+    customers_spec = [
+        ("9810000101", "Aarav Sharma", 35),
+        ("9810000102", "Priya Verma", 50),
+        ("9810000103", "Rohan Kulkarni", 20),
+        ("9810000104", "Neha Patel", 40),
+    ]
+    customers = []
+    for phone, cname, pts in customers_spec:
+        cust, _ = Customer.objects.get_or_create(
+            phone_number=phone,
+            defaults={"name": cname, "loyalty_points": pts},
+        )
+        customers.append(cust)
+
+    now = timezone.now()
+    # Keep today's entries safely inside today's local date bounds (min 5 min ago).
+    local_now = timezone.localtime(now)
+    today_early = now - timedelta(hours=min(local_now.hour, 3), minutes=min(local_now.minute, 25) + 5)
+    today_recent = now - timedelta(minutes=min(local_now.minute + local_now.hour * 60, 15))
+
+    sessions_plan = [
+        {
+            "invoice": "DIQ-SEED-001",
+            "when": now - timedelta(days=4, hours=2),
+            "table_num": 1,
+            "customer": customers[0],
+            "method": Bill.PaymentMethod.CASH,
+            "attention": False,
+            "note": "",
+            "items": [("Paneer Tikka", 2, False), ("Butter Naan", 2, False), ("Fresh Lime Soda", 1, False)],
+            "rating": (5, "Smoky paneer tikka and crisp naan!"),
+        },
+        {
+            "invoice": "DIQ-SEED-002",
+            "when": now - timedelta(days=3, hours=3),
+            "table_num": 2,
+            "customer": customers[1],
+            "method": Bill.PaymentMethod.ONLINE,
+            "attention": False,
+            "note": "",
+            "items": [("Butter Chicken", 1, False), ("Garlic Naan", 2, False), ("Mango Lassi", 1, False), ("Gulab Jamun", 1, False)],
+            "rating": (5, "Best butter chicken in town."),
+        },
+        {
+            "invoice": "DIQ-SEED-003",
+            "when": now - timedelta(days=2, hours=1),
+            "table_num": None,
+            "customer": customers[2],
+            "method": Bill.PaymentMethod.ONLINE,
+            "attention": False,
+            "note": "",
+            "items": [("Veg Dum Biryani", 2, False), ("Paneer Butter Masala", 2, False), ("Tandoori Roti", 2, False)],
+            "rating": (4, "Warm packaging for takeaway."),
+        },
+        {
+            "invoice": "DIQ-SEED-004",
+            "when": now - timedelta(days=1, hours=4),
+            "table_num": 3,
+            "customer": customers[3],
+            "method": Bill.PaymentMethod.CASH,
+            "attention": False,
+            "note": "",
+            "items": [("Chicken Tikka", 2, False), ("Dal Tadka", 1, False), ("Butter Naan", 3, False), ("Masala Chai", 2, False)],
+            "rating": (5, "Great service and freshly brewed chai."),
+        },
+        {
+            "invoice": "DIQ-SEED-005",
+            "when": now - timedelta(days=1, hours=1),
+            "table_num": 4,
+            "customer": customers[0],
+            "method": Bill.PaymentMethod.ONLINE,
+            "attention": True,
+            "note": "Seeded gateway timeout reconciled after verification.",
+            "items": [("Kadai Paneer", 1, False), ("Jeera Rice", 2, False), ("Fresh Lime Soda", 2, False)],
+            "rating": (4, "Good spice balance."),
+        },
+        {
+            "invoice": "DIQ-SEED-006",
+            "when": today_early,
+            "table_num": 5,
+            "customer": customers[1],
+            "method": Bill.PaymentMethod.CASH,
+            "attention": False,
+            "note": "",
+            "items": [
+                ("Paneer Butter Masala", 2, False),
+                ("Butter Naan", 2, False),
+                ("Veg Crispy", 1, False),
+                ("Mango Lassi", 2, False),
+                ("Egg Bhurji Toast", 1, True),
+            ],
+            "rating": (5, "Quick lunch prep and helpful waiter."),
+        },
+        {
+            "invoice": "DIQ-SEED-007",
+            "when": today_recent,
+            "table_num": None,
+            "customer": customers[2],
+            "method": Bill.PaymentMethod.ONLINE,
+            "attention": False,
+            "note": "",
+            "items": [("Butter Chicken", 1, False), ("Garlic Naan", 2, False), ("Hara Bhara Kabab", 1, False), ("Gulab Jamun", 1, False)],
+            "rating": (5, "Seamless QR takeaway pickup."),
+        },
+    ]
+
+    seeded_sessions = []
+    for entry in sessions_plan:
+        table_obj = tables_by_num.get(entry["table_num"]) if entry["table_num"] else None
+        sess = TableSession.objects.create(
+            table=table_obj,
+            customer=entry["customer"],
+            status=TableSession.Status.PAID,
+            verified_by=waiter if table_obj else None,
+            ended_at=entry["when"],
+        )
+        TableSession.objects.filter(pk=sess.pk).update(started_at=entry["when"] - timedelta(minutes=35))
+
+        ord_type = Order.OrderType.DINE_IN if table_obj else Order.OrderType.TAKEAWAY
+        order = Order.objects.create(
+            session=sess,
+            placed_by=entry["customer"],
+            order_type=ord_type,
+            client_request_id=uuid.uuid4(),
+            status=Order.Status.SERVED,
+            accepted_by=kitchen,
+            served_by=waiter,
+            accepted_at=entry["when"] - timedelta(minutes=28),
+            ready_at=entry["when"] - timedelta(minutes=12),
+            served_at=entry["when"] - timedelta(minutes=8),
+        )
+        Order.objects.filter(pk=order.pk).update(created_at=entry["when"] - timedelta(minutes=30))
+
+        subtotal = Decimal("0.00")
+        active_item_ids: list[int] = []
+        first_active_oi = None
+        for dish_name, qty, cancelled in entry["items"]:
+            mi = _get_item(dish_name)
+            if mi is None:
+                continue
+            oi = OrderItem.objects.create(
+                order=order,
+                menu_item=mi,
+                quantity=qty,
+                price_at_order=mi.price,
+                is_cancelled=cancelled,
+                cancel_reason="Guest changed preference" if cancelled else "",
+            )
+            if not cancelled:
+                subtotal += mi.price * qty
+                active_item_ids.append(mi.pk)
+                if first_active_oi is None:
+                    first_active_oi = oi
+
+        cgst = (subtotal * Decimal("0.025")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        sgst = (subtotal * Decimal("0.025")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        total = subtotal + cgst + sgst
+        earned = int(total // Decimal("100"))
+
+        bill = Bill.objects.create(
+            session=sess,
+            invoice_number=entry["invoice"],
+            subtotal=subtotal,
+            cgst_amount=cgst,
+            sgst_amount=sgst,
+            discount_amount=Decimal("0.00"),
+            total_amount=total,
+            points_redeemed=0,
+            points_earned=earned,
+            payment_method=entry["method"],
+            payment_status=Bill.PaymentStatus.PAID,
+            marked_paid_by=waiter if entry["method"] == Bill.PaymentMethod.CASH else None,
+            gateway_order_id=f"order_seed_{entry['invoice']}" if entry["method"] == Bill.PaymentMethod.ONLINE else "",
+            gateway_payment_id=f"pay_seed_{entry['invoice']}" if entry["method"] == Bill.PaymentMethod.ONLINE else None,
+            needs_attention=entry["attention"],
+            attention_note=entry["note"],
+            paid_at=entry["when"],
+        )
+        Bill.objects.filter(pk=bill.pk).update(generated_at=entry["when"] - timedelta(minutes=2))
+
+        if first_active_oi is not None:
+            rating_val, comment_val = entry["rating"]
+            Feedback.objects.create(
+                session=sess,
+                order_item=first_active_oi,
+                rating=rating_val,
+                comment=comment_val,
+            )
+
+        unique_ids = sorted(set(active_item_ids))
+        for i, id_a in enumerate(unique_ids):
+            for id_b in unique_ids[i + 1 :]:
+                combo, created = ItemCombination.objects.get_or_create(
+                    item_a_id=id_a,
+                    item_b_id=id_b,
+                    defaults={"count": 1},
+                )
+                if not created:
+                    ItemCombination.objects.filter(pk=combo.pk).update(count=F("count") + 1)
+
+        seeded_sessions.append((sess, entry["when"]))
+
+    cat_service = ComplaintCategory.objects.filter(name="Service").first()
+    cat_food = ComplaintCategory.objects.filter(name="Food Quality").first()
+    cat_waiter = ComplaintCategory.objects.filter(name="Call Waiter", is_service_request=True).first()
+
+    if cat_service and len(seeded_sessions) >= 6:
+        c_open = Complaint.objects.create(
+            session=seeded_sessions[5][0],
+            category=cat_service,
+            description="Requested extra tissue napkins and chutney at Table 5.",
+            status=Complaint.Status.OPEN,
+        )
+        Complaint.objects.filter(pk=c_open.pk).update(raised_at=today_early)
+
+    if cat_food and len(seeded_sessions) >= 4:
+        c_res = Complaint.objects.create(
+            session=seeded_sessions[3][0],
+            category=cat_food,
+            description="Paneer portion felt slightly mild on spice.",
+            status=Complaint.Status.RESOLVED,
+            acknowledged_by=waiter,
+            acknowledged_at=seeded_sessions[3][1] - timedelta(minutes=20),
+            resolved_by=admin,
+            resolved_at=seeded_sessions[3][1] - timedelta(minutes=15),
+            resolution_note="Served fresh mint-chilli chutney with compliments.",
+        )
+        Complaint.objects.filter(pk=c_res.pk).update(raised_at=seeded_sessions[3][1] - timedelta(minutes=25))
+
+    if cat_waiter and len(seeded_sessions) >= 2:
+        c_call = Complaint.objects.create(
+            session=seeded_sessions[1][0],
+            category=cat_waiter,
+            description="Call Waiter · Table 2",
+            status=Complaint.Status.RESOLVED,
+            acknowledged_by=waiter,
+            acknowledged_at=seeded_sessions[1][1] - timedelta(minutes=18),
+            resolved_by=waiter,
+            resolved_at=seeded_sessions[1][1] - timedelta(minutes=16),
+            resolution_note="Water refilled.",
+        )
+        Complaint.objects.filter(pk=c_call.pk).update(raised_at=seeded_sessions[1][1] - timedelta(minutes=20))
+
+    refresh_bestsellers(days=30)
+    return True

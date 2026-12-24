@@ -54,6 +54,11 @@
   - `menu/services/catalog.py`: updated `search_assistant()` to try `query_llm_menu()` first when `LLM_ENABLED=True` and automatically fall back to `_keyword_search()` on timeout, error, quota exhaustion, or `LLM_ENABLED=False`, preserving the `10 queries/min` rate limit.
   - Stitch AI Assistant UX (`templates/menu/menu.html`, `static/js/menu-cart.js`, `static/css/dineiq.css`): added `"Ask AI"` topbar quick-jump button, wrapped 1-tap quick prompt chips (`Spicy veg starter`, `Under ₹200`, `Refreshing drink`, `Chef special`), `AI Match` / `Smart Search` badge, thumbnails, and `+ Add (qty)` controls using `textContent` only.
   - Tests & browser check: `tests/test_phase10_llm.py` (`BR-46`, timeout/HTTP fallback, ID filtering, no personal data, 10/min rate limit) + live Gemini call + browser check at `360x800` and `1280x800` passed.
+- **Custom Admin CRUD Suite & Seeded Analytics (Owner UI Upgrade):**
+  - Replaced every frontend `/admin/` navigation link (`templates/dashboard/index.html`, `templates/accounts/staff_portal.html`) with a unified custom Stitch Admin topbar (`templates/dashboard/_topbar.html`).
+  - Added `dashboard/admin_crud.py`, views in `dashboard/views.py`, routes in `dashboard/urls.py`, and Stitch CRUD templates for `/dashboard/menu/` (categories, tags scoped to category, bilingual `en`/`hi` dish create/edit, 2 MB image check, stock toggle), `/dashboard/tables/` (add table + auto QR PNG + occupancy), `/dashboard/staff/` (create, password reset, deactivate/reactivate — never delete per Section 5.1), and `/dashboard/complaints/` (add non-service categories, acknowledge & resolve complaints).
+  - Enriched `tables/management/commands/seed_demo.py` with `_seed_demo_analytics()`: idempotent historical paid cash/online bills (`DIQ-SEED-001`..`007`), `needs_attention` bill, item co-occurrences (`ItemCombination`), ratings (`Feedback`), sample complaints + Call Waiter, and refreshed `Bestseller` tags while leaving all 6 tables free.
+  - Tests & browser check: `tests/test_admin_custom_ui.py` passing and verified end-to-end across `1280x800` & `360x800`.
 
 ## Pending
 - Phase 11: Final hardening — Section 11 & 12 audit, README update, demo rehearsal, removing temporary `DEBUG` quick-login routes, and switching `OTP_MODE` back to `console` in `.env` per owner plan.

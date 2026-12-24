@@ -1,0 +1,43 @@
+{% load static %}
+<header class="kds-topbar">
+  <div class="kds-topbar-inner">
+    <div class="kds-brand-group">
+      <a class="brand-link" href="/dashboard/">
+        <img src="{% static 'img/dineiq-logo.svg' %}" alt="" width="34" height="34">
+        <span>DineIQ</span>
+      </a>
+      <span class="tag-pill">Admin</span>
+    </div>
+
+    <nav class="kds-tabs dash-nav-scroll" aria-label="Admin sections">
+      <a href="/dashboard/" class="kds-tab-btn dash-nav-link {% if active_tab == 'analytics' %}is-active{% endif %}">Analytics</a>
+      <a href="/dashboard/menu/" class="kds-tab-btn dash-nav-link {% if active_tab == 'menu' %}is-active{% endif %}">Menu</a>
+      <a href="/dashboard/tables/" class="kds-tab-btn dash-nav-link {% if active_tab == 'tables' %}is-active{% endif %}">Tables</a>
+      <a href="/dashboard/staff/" class="kds-tab-btn dash-nav-link {% if active_tab == 'staff' %}is-active{% endif %}">Staff</a>
+      <a href="/dashboard/complaints/" class="kds-tab-btn dash-nav-link {% if active_tab == 'complaints' %}is-active{% endif %}">Complaints</a>
+      <a href="/dashboard/day-end/" class="kds-tab-btn dash-nav-link {% if active_tab == 'day_end' %}is-active{% endif %}">Day-End</a>
+      <a href="/dashboard/qr/" class="kds-tab-btn dash-nav-link {% if active_tab == 'qr' %}is-active{% endif %}">QR Codes</a>
+      <a href="/kitchen/" class="kds-tab-btn dash-nav-link">Kitchen</a>
+      <a href="/waiter/" class="kds-tab-btn dash-nav-link">Waiter</a>
+    </nav>
+
+    <div class="kds-actions-group">
+      {% if active_tab == 'analytics' %}
+      <button type="button" id="dash-refresh-bestsellers" class="btn btn-primary" style="min-height:42px;padding:8px 14px;width:auto;">
+        Refresh Bestsellers
+      </button>
+      {% elif active_tab == 'day_end' %}
+      <button type="button" class="btn btn-secondary" onclick="window.print()" style="min-height:42px;width:auto;padding:8px 14px;">Print Report</button>
+      {% elif active_tab == 'qr' %}
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary" style="min-height:42px;width:auto;padding:8px 14px;">Regenerate All QR PNGs</button>
+      </form>
+      {% endif %}
+      <form method="post" action="/staff/logout/">
+        {% csrf_token %}
+        <button type="submit" class="kds-tool-btn">Sign Out ({{ staff_user.username }})</button>
+      </form>
+    </div>
+  </div>
+</header>

@@ -1,0 +1,83 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tables Manager — DineIQ Admin</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/dineiq-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/dineiq.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#dash-tables-main">Skip to tables manager</a>
+  <div class="kds-shell">
+    {% include "dashboard/_topbar.html" with active_tab="tables" %}
+
+    <main id="dash-tables-main" class="kds-main">
+      {% if success_message %}
+      <div class="alert alert-success" role="status">{{ success_message }}</div>
+      {% endif %}
+      {% if error_message %}
+      <div class="alert alert-error" role="alert">{{ error_message }}</div>
+      {% endif %}
+
+      <section class="dash-filter-bar">
+        <div>
+          <h1 class="card-title">Dining Tables &amp; QR Codes</h1>
+          <p class="field-helper">Add dining tables (auto-generates QR PNG) and monitor live table occupancy</p>
+        </div>
+
+        <form method="post" class="dash-date-form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="create_table">
+          <div>
+            <label class="field-label" for="new-table-num">New Table Number</label>
+            <input id="new-table-num" name="table_number" type="number" min="1" step="1" class="field-input" required placeholder="e.g. 7">
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:auto;min-height:44px;padding:0 18px;">Add Table &amp; QR</button>
+        </form>
+      </section>
+
+      <section class="dash-qr-grid">
+        {% for row in table_rows %}
+        <article class="dash-panel">
+          <div class="dash-panel-head">
+            <h2 class="section-title">Table {{ row.table.table_number }}</h2>
+            {% if row.session %}
+            <span class="tag-pill dash-pill-busy">{{ row.session.get_status_display }}</span>
+            {% else %}
+            <span class="tag-pill">Free</span>
+            {% endif %}
+          </div>
+
+          <div class="field-helper" style="word-break:break-all;">/menu/{{ row.table.id }}/</div>
+
+          {% if row.session %}
+          <div class="dash-row-item">
+            <div>
+              <strong>{{ row.session.customer.name|default:row.session.customer.phone_number }}</strong>
+              <div class="field-helper">Join Code: {{ row.session.join_code }}</div>
+            </div>
+          </div>
+          {% else %}
+          <p class="field-helper">Ready for next QR scan.</p>
+          {% endif %}
+
+          <div class="dash-item-actions">
+            <a href="/dashboard/qr/download/?table_number={{ row.table.table_number }}" class="btn btn-secondary" style="flex:1;min-height:42px;">Download QR</a>
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="regenerate_qr">
+              <input type="hidden" name="table_number" value="{{ row.table.table_number }}">
+              <button type="submit" class="kds-tool-btn">Regen QR</button>
+            </form>
+          </div>
+        </article>
+        {% empty %}
+        <p class="field-helper">No tables configured yet.</p>
+        {% endfor %}
+      </section>
+    </main>
+  </div>
+</body>
+</html>

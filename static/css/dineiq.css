@@ -2275,3 +2275,242 @@ a:hover {
   flex: 1;
   min-width: 0;
 }
+
+/* =========================================================
+   Custom Admin CRUD & Unified Admin Nav
+   ========================================================= */
+.dash-nav-scroll {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+  gap: 6px;
+  scrollbar-width: none;
+}
+
+.dash-nav-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.dash-nav-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dash-crud-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .dash-crud-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dash-crud-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.dash-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dash-form-row2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .dash-form-row2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dash-inline-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dash-form-stack .field-label,
+.dash-inline-form .field-label,
+.dash-date-form .field-label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.field-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.field-input:focus {
+  outline: none;
+  border-color: var(--color-leaf);
+  box-shadow: 0 0 0 3px rgba(31, 111, 74, 0.14);
+}
+
+.dash-textarea {
+  height: auto;
+  min-height: 76px;
+  padding: 10px 12px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.dash-check-wrap {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 6px;
+}
+
+.dash-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dash-tags-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dash-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.dash-tag-chip[hidden] {
+  display: none;
+}
+
+.dash-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dash-item-card,
+.dash-staff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: #F8FAF9;
+  border: 1px solid var(--color-steel);
+}
+
+@media (min-width: 640px) {
+  .dash-item-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.dash-item-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dash-item-thumb,
+.dash-item-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.dash-item-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-leaf-soft);
+  color: var(--color-leaf);
+  font-weight: 700;
+}
+
+.dash-item-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dash-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dash-food-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.dash-food-veg {
+  background: #E6F4EC;
+  color: var(--color-leaf);
+}
+
+.dash-food-non_veg {
+  background: #FDECEC;
+  color: var(--color-chilli);
+}
+
+.dash-food-egg {
+  background: #FEF5E0;
+  color: #8A5B00;
+}
+
+.dash-pill-busy {
+  background: #FEF5E0;
+  color: #8A5B00;
+  border-color: #E3A21A;
+}
+
+.dash-btn-warn {
+  border-color: #E3A21A;
+  color: #8A5B00;
+}

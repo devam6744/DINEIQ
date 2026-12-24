@@ -1,0 +1,115 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff Accounts — DineIQ Admin</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/dineiq-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/dineiq.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#dash-staff-main">Skip to staff manager</a>
+  <div class="kds-shell">
+    {% include "dashboard/_topbar.html" with active_tab="staff" %}
+
+    <main id="dash-staff-main" class="kds-main">
+      {% if success_message %}
+      <div class="alert alert-success" role="status">{{ success_message }}</div>
+      {% endif %}
+      {% if error_message %}
+      <div class="alert alert-error" role="alert">{{ error_message }}</div>
+      {% endif %}
+
+      <section class="dash-filter-bar">
+        <div>
+          <h1 class="card-title">Staff Directory &amp; Access</h1>
+          <p class="field-helper">Create staff accounts, reset passwords, or deactivate access (accounts are never deleted to preserve audit trails)</p>
+        </div>
+      </section>
+
+      <section class="dash-crud-split">
+        <article class="dash-panel">
+          <h2 class="section-title">Create Staff Account</h2>
+          <form method="post" class="dash-form-stack">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_staff">
+
+            <div>
+              <label class="field-label" for="staff-username">Username</label>
+              <input id="staff-username" name="username" type="text" maxlength="150" class="field-input" required placeholder="e.g. waiter2">
+            </div>
+
+            <div>
+              <label class="field-label" for="staff-email">Email (optional)</label>
+              <input id="staff-email" name="email" type="email" class="field-input" placeholder="waiter2@dineiq.local">
+            </div>
+
+            <div class="dash-form-row2">
+              <div>
+                <label class="field-label" for="staff-role">Role</label>
+                <select id="staff-role" name="role" class="field-input">
+                  {% for val, label in role_choices %}
+                  <option value="{{ val }}" {% if val == "waiter" %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="staff-password">Initial Password (min 6 chars)</label>
+                <input id="staff-password" name="password" type="password" minlength="6" class="field-input" required placeholder="Set initial password">
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Create Staff Account</button>
+          </form>
+        </article>
+
+        <article class="dash-panel">
+          <h2 class="section-title">Active &amp; Inactive Staff ({{ staff_list|length }})</h2>
+          <div class="dash-list">
+            {% for member in staff_list %}
+            <div class="dash-staff-card">
+              <div class="dash-panel-head">
+                <div>
+                  <strong>{{ member.username }}</strong>
+                  <span class="tag-pill">{{ member.get_role_display }}</span>
+                  {% if member.is_active %}
+                  <span class="tag-pill">Active</span>
+                  {% else %}
+                  <span class="tag-pill dash-pill-busy">Inactive</span>
+                  {% endif %}
+                  <div class="field-helper">{{ member.email|default:"No email" }}</div>
+                </div>
+
+                {% if member.pk != staff_user.pk %}
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="toggle_active">
+                  <input type="hidden" name="staff_id" value="{{ member.pk }}">
+                  <button type="submit" class="kds-tool-btn {% if member.is_active %}dash-btn-warn{% endif %}">
+                    {% if member.is_active %}Deactivate{% else %}Reactivate{% endif %}
+                  </button>
+                </form>
+                {% else %}
+                <span class="field-helper">Signed in</span>
+                {% endif %}
+              </div>
+
+              <form method="post" class="dash-inline-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reset_password">
+                <input type="hidden" name="staff_id" value="{{ member.pk }}">
+                <input type="password" name="new_password" minlength="6" class="field-input" style="flex:1;min-width:160px;" placeholder="New password (min 6 chars)" aria-label="New password for {{ member.username }}" required>
+                <button type="submit" class="btn btn-secondary" style="width:auto;min-height:42px;padding:0 14px;">Reset Password</button>
+              </form>
+            </div>
+            {% empty %}
+            <p class="field-helper">No staff users found.</p>
+            {% endfor %}
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
