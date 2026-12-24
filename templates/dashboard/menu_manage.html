@@ -1,0 +1,252 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Menu &amp; Categories — DineIQ Admin</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/dineiq-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/dineiq.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#dash-menu-main">Skip to menu management</a>
+  <div class="kds-shell">
+    {% include "dashboard/_topbar.html" with active_tab="menu" %}
+
+    <main id="dash-menu-main" class="kds-main">
+      {% if success_message %}
+      <div class="alert alert-success" role="status">{{ success_message }}</div>
+      {% endif %}
+      {% if error_message %}
+      <div class="alert alert-error" role="alert">{{ error_message }}</div>
+      {% endif %}
+
+      <section class="dash-filter-bar">
+        <div>
+          <h1 class="card-title">Menu &amp; Categories Manager</h1>
+          <p class="field-helper">Add or edit dishes in English &amp; Hindi, manage stock, and organize tags</p>
+        </div>
+        {% if edit_item %}
+        <a href="/dashboard/menu/" class="btn btn-secondary" style="width:auto;padding:0 16px;">Cancel Edit</a>
+        {% endif %}
+      </section>
+
+      <section class="dash-crud-split">
+        <div class="dash-crud-col">
+          <article class="dash-panel">
+            <h2 class="section-title">
+              {% if edit_item %}Edit Dish · {{ edit_item.en_name }}{% else %}Add New Dish{% endif %}
+            </h2>
+            <form method="post" enctype="multipart/form-data" class="dash-form-stack">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="{% if edit_item %}update_item{% else %}create_item{% endif %}">
+              {% if edit_item %}
+              <input type="hidden" name="item_id" value="{{ edit_item.id }}">
+              {% endif %}
+
+              <div class="dash-form-row2">
+                <div>
+                  <label class="field-label" for="dish-category">Category</label>
+                  <select id="dish-category" name="category_id" class="field-input" required>
+                    {% for cat in categories %}
+                    <option value="{{ cat.pk }}" {% if edit_item and edit_item.category_id == cat.pk %}selected{% endif %}>{{ cat.name }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="dish-price">Price (INR ₹)</label>
+                  <input id="dish-price" name="price" type="number" step="0.01" min="0.01" class="field-input" required value="{% if edit_item %}{{ edit_item.price }}{% endif %}" placeholder="220.00">
+                </div>
+              </div>
+
+              <div class="dash-form-row2">
+                <div>
+                  <label class="field-label" for="dish-food-type">Food Type</label>
+                  <select id="dish-food-type" name="food_type" class="field-input">
+                    {% for val, label in food_type_choices %}
+                    <option value="{{ val }}" {% if edit_item and edit_item.food_type == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="dash-check-wrap">
+                  <label class="dash-check-label" for="dish-available">
+                    <input id="dish-available" name="is_available" type="checkbox" {% if not edit_item or edit_item.is_available %}checked{% endif %}>
+                    <span>Available on live menu</span>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label class="field-label" for="dish-en-name">Dish Name (English)</label>
+                <input id="dish-en-name" name="en_name" type="text" maxlength="120" class="field-input" required value="{% if edit_item %}{{ edit_item.en_name }}{% endif %}" placeholder="e.g. Paneer Tikka">
+              </div>
+
+              <div>
+                <label class="field-label" for="dish-en-desc">Description (English)</label>
+                <textarea id="dish-en-desc" name="en_description" rows="2" class="field-input dash-textarea" placeholder="Short appetizing description">{% if edit_item %}{{ edit_item.en_description }}{% endif %}</textarea>
+              </div>
+
+              <div class="dash-form-row2">
+                <div>
+                  <label class="field-label" for="dish-hi-name">Dish Name (Hindi)</label>
+                  <input id="dish-hi-name" name="hi_name" type="text" maxlength="120" class="field-input" value="{% if edit_item %}{{ edit_item.hi_name }}{% endif %}" placeholder="उदा. पनीर टिक्का">
+                </div>
+                <div>
+                  <label class="field-label" for="dish-hi-desc">Description (Hindi)</label>
+                  <input id="dish-hi-desc" name="hi_description" type="text" class="field-input" value="{% if edit_item %}{{ edit_item.hi_description }}{% endif %}" placeholder="हिंदी विवरण">
+                </div>
+              </div>
+
+              <div>
+                <span class="field-label">Category Tags</span>
+                <div id="dish-tags-box" class="dash-tags-grid">
+                  {% for tag in tags %}
+                  <label class="dash-tag-chip" data-tag-cat="{{ tag.section_id }}">
+                    <input type="checkbox" name="tag_ids" value="{{ tag.pk }}" {% if edit_item and tag.pk in edit_item.tag_ids %}checked{% endif %}>
+                    <span>{{ tag.name }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <div>
+                <label class="field-label" for="dish-image">Dish Photo (optional, max 2 MB)</label>
+                <input id="dish-image" name="image" type="file" accept="image/*" class="field-input">
+                {% if edit_item and edit_item.image_url %}
+                <label class="dash-check-label" style="margin-top:8px;">
+                  <input type="checkbox" name="clear_image">
+                  <span>Remove existing photo</span>
+                </label>
+                {% endif %}
+              </div>
+
+              <button type="submit" class="btn btn-primary">
+                {% if edit_item %}Save Dish Changes{% else %}Add Dish to Menu{% endif %}
+              </button>
+            </form>
+          </article>
+
+          <article class="dash-panel">
+            <h2 class="section-title">Quick Add Category &amp; Tag</h2>
+            <form method="post" class="dash-inline-form">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="create_category">
+              <div style="flex:1;min-width:170px;">
+                <label class="field-label" for="new-cat-name">New Category</label>
+                <input id="new-cat-name" name="name" type="text" maxlength="80" class="field-input" placeholder="e.g. Combos" required>
+              </div>
+              <button type="submit" class="btn btn-secondary" style="width:auto;padding:0 16px;">Add Category</button>
+            </form>
+
+            <form method="post" class="dash-inline-form">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="create_tag">
+              <div style="flex:1;min-width:140px;">
+                <label class="field-label" for="tag-cat-select">Category</label>
+                <select id="tag-cat-select" name="category_id" class="field-input">
+                  {% for cat in categories %}
+                  <option value="{{ cat.pk }}">{{ cat.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div style="flex:1;min-width:140px;">
+                <label class="field-label" for="new-tag-name">New Tag</label>
+                <input id="new-tag-name" name="name" type="text" maxlength="60" class="field-input" placeholder="e.g. Jain" required>
+              </div>
+              <button type="submit" class="btn btn-secondary" style="width:auto;padding:0 16px;">Add Tag</button>
+            </form>
+          </article>
+        </div>
+
+        <article class="dash-panel">
+          <div class="dash-panel-head">
+            <div>
+              <h2 class="section-title">Menu Catalog ({{ items|length }})</h2>
+              <p class="field-helper">Click Availability to mark dishes In Stock / Out of Stock live</p>
+            </div>
+            <input id="menu-catalog-search" type="search" class="field-input" style="max-width:240px;" placeholder="Search dishes..." aria-label="Search dishes">
+          </div>
+
+          <div id="menu-catalog-list" class="dash-list">
+            {% for item in items %}
+            <div class="dash-item-card" data-search="{{ item.en_name|lower }} {{ item.hi_name|lower }} {{ item.category_name|lower }}">
+              <div class="dash-item-main">
+                {% if item.image_url %}
+                <img src="{{ item.image_url }}" alt="" class="dash-item-thumb" width="52" height="52">
+                {% else %}
+                <div class="dash-item-avatar" aria-hidden="true">{{ item.en_name|slice:":2"|upper }}</div>
+                {% endif %}
+                <div>
+                  <div class="dash-item-title-row">
+                    <strong>{{ item.en_name }}</strong>
+                    <span class="tag-pill">{{ item.category_name }}</span>
+                    <span class="dash-food-badge dash-food-{{ item.food_type }}">{{ item.food_type_label }}</span>
+                  </div>
+                  {% if item.hi_name %}
+                  <div class="field-helper">{{ item.hi_name }}</div>
+                  {% endif %}
+                  <div class="field-helper tabular-nums">
+                    ₹{{ item.price }}
+                    {% if item.tag_names %} · {{ item.tag_names|join:", " }}{% endif %}
+                  </div>
+                </div>
+              </div>
+
+              <div class="dash-item-actions">
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="toggle_item">
+                  <input type="hidden" name="item_id" value="{{ item.id }}">
+                  <button type="submit" class="kds-tool-btn {% if not item.is_available %}dash-btn-warn{% endif %}">
+                    {% if item.is_available %}In Stock{% else %}Out of Stock{% endif %}
+                  </button>
+                </form>
+                <a href="/dashboard/menu/?edit={{ item.id }}" class="btn btn-secondary" style="width:auto;min-height:42px;padding:8px 14px;">Edit</a>
+              </div>
+            </div>
+            {% empty %}
+            <p class="field-helper">No dishes added yet. Use the form to create your first dish.</p>
+            {% endfor %}
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var catSelect = document.getElementById("dish-category");
+      var tagChips = Array.prototype.slice.call(document.querySelectorAll("#dish-tags-box [data-tag-cat]"));
+      function syncTagVisibility() {
+        if (!catSelect) return;
+        var selectedCat = catSelect.value;
+        tagChips.forEach(function (chip) {
+          var matches = chip.getAttribute("data-tag-cat") === selectedCat;
+          chip.hidden = !matches;
+          if (!matches) {
+            var cb = chip.querySelector("input[type='checkbox']");
+            if (cb) cb.checked = false;
+          }
+        });
+      }
+      if (catSelect) {
+        catSelect.addEventListener("change", syncTagVisibility);
+        syncTagVisibility();
+      }
+
+      var searchInput = document.getElementById("menu-catalog-search");
+      var rows = Array.prototype.slice.call(document.querySelectorAll("#menu-catalog-list .dash-item-card"));
+      if (searchInput) {
+        searchInput.addEventListener("input", function () {
+          var q = searchInput.value.trim().toLowerCase();
+          rows.forEach(function (row) {
+            var hay = row.getAttribute("data-search") || "";
+            row.hidden = q ? hay.indexOf(q) === -1 : false;
+          });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

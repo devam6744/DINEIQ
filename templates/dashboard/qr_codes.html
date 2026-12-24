@@ -10,28 +10,7 @@
 </head>
 <body>
   <div class="kds-shell">
-    <header class="kds-topbar">
-      <div class="kds-topbar-inner">
-        <div class="kds-brand-group">
-          <a class="brand-link" href="/dashboard/">
-            <img src="{% static 'img/dineiq-logo.svg' %}" alt="" width="34" height="34">
-            <span>DineIQ</span>
-          </a>
-          <span class="tag-pill">QR Codes</span>
-        </div>
-        <nav class="kds-tabs" aria-label="Admin sections">
-          <a href="/dashboard/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Analytics</a>
-          <a href="/dashboard/day-end/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Day-End Report</a>
-          <a href="/dashboard/qr/" class="kds-tab-btn is-active" style="text-decoration:none;display:inline-flex;align-items:center;">QR Codes</a>
-        </nav>
-        <div class="kds-actions-group">
-          <form method="post">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-primary" style="min-height:42px;width:auto;padding:8px 14px;">Regenerate All QR PNGs</button>
-          </form>
-        </div>
-      </div>
-    </header>
+    {% include "dashboard/_topbar.html" with active_tab="qr" %}
 
     <main class="kds-main">
       {% if regenerated_count %}

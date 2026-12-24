@@ -12,36 +12,7 @@
 <body>
   <a class="skip-link" href="#dash-main">Skip to analytics</a>
   <div id="admin-dash-app" class="kds-shell">
-    <header class="kds-topbar">
-      <div class="kds-topbar-inner">
-        <div class="kds-brand-group">
-          <a class="brand-link" href="/dashboard/">
-            <img src="{% static 'img/dineiq-logo.svg' %}" alt="" width="34" height="34">
-            <span>DineIQ</span>
-          </a>
-          <span class="tag-pill">Admin</span>
-        </div>
-
-        <nav class="kds-tabs" aria-label="Admin sections">
-          <a href="/dashboard/" class="kds-tab-btn is-active" style="text-decoration:none;display:inline-flex;align-items:center;">Analytics</a>
-          <a href="/dashboard/day-end/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Day-End Report</a>
-          <a href="/dashboard/qr/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">QR Codes</a>
-          <a href="/kitchen/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Kitchen</a>
-          <a href="/waiter/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Waiter</a>
-          <a href="/admin/" class="kds-tab-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Menu &amp; Staff CRUD</a>
-        </nav>
-
-        <div class="kds-actions-group">
-          <button type="button" id="dash-refresh-bestsellers" class="btn btn-primary" style="min-height:42px;padding:8px 14px;width:auto;">
-            Refresh Bestsellers
-          </button>
-          <form method="post" action="/staff/logout/">
-            {% csrf_token %}
-            <button type="submit" class="kds-tool-btn">Sign Out ({{ staff_user.username }})</button>
-          </form>
-        </div>
-      </div>
-    </header>
+    {% include "dashboard/_topbar.html" with active_tab="analytics" %}
 
     <main id="dash-main" class="kds-main">
       <div id="dash-alert" class="alert alert-success" role="status" hidden></div>

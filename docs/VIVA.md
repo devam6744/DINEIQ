@@ -190,6 +190,24 @@ When `LLM_ENABLED=True` and `LLM_API_KEY` is configured in `.env`, `menu/service
 2. **Q: How do you protect customer privacy when calling the external Gemini API?**
    **A:** `query_llm_menu()` constructs the prompt exclusively from public menu catalog fields and the dish query; `Customer.phone_number`, `Customer.name`, and `TableSession.id` are never included in the request payload (`BR-46`, Section 11).
 
+---
+
+## Custom Admin CRUD Suite & Seeded Analytics
+
+### How It Works
+Every Admin operational task now lives inside custom Stitch-styled `/dashboard/` pages (`templates/dashboard/{menu_manage,tables_manage,staff_manage,complaints_manage}.html`) backed by `dashboard/admin_crud.py` and protected by `@staff_role_required("admin")`, with zero `/admin/` links exposed in the UI. `seed_demo` includes `_seed_demo_analytics()` to populate idempotent paid cash and online bills (`DIQ-SEED-001`..`007`), item co-occurrences, dish ratings, a flagged attention bill, and sample complaints while keeping all dining tables free.
+
+### Why It Was Designed This Way
+- **Custom domain-validated CRUD views instead of default Django `/admin/`:** Enforces DineIQ-specific invariants directly (category-matched tags, 2 MB dish images, automatic QR PNG generation when adding tables, and staff deactivation without deletion per Section 5.1) inside the same mobile-first Stitch UX as Kitchen and Waiter panels.
+- **Idempotent `DIQ-SEED-` guard in `seed_demo`:** Running `seed_demo` repeatedly populates rich analytics once without duplicating bills, distorting revenue totals, or occupying live tables.
+
+### Likely Viva Questions & Answers
+1. **Q: Why can't the Admin delete a waiter or kitchen user from the Staff Manager page?**
+   **A:** Deleting staff rows would break historical audit trails on `TableSession.verified_by`, `Order.accepted_by`, `Order.served_by`, and `Bill.marked_paid_by` (`PROTECT`/`SET_NULL`, Section 5.1). Instead, Admin deactivates `is_active=False`, immediately blocking login while preserving records.
+2. **Q: When `seed_demo` adds a `"Call Waiter"` entry alongside food/service complaints, why does `/dashboard/` only show `2` Complaints?**
+   **A:** `Call Waiter` uses `ComplaintCategory.is_service_request=True`, which `get_real_complaints_queryset()` excludes (`BR-41`, `T-16`) so routine table service calls never skew restaurant complaint KPIs.
+
+
 
 
 

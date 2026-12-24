@@ -1,0 +1,109 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Complaints &amp; Categories — DineIQ Admin</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/dineiq-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/dineiq.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#dash-complaints-main">Skip to complaints manager</a>
+  <div class="kds-shell">
+    {% include "dashboard/_topbar.html" with active_tab="complaints" %}
+
+    <main id="dash-complaints-main" class="kds-main">
+      {% if success_message %}
+      <div class="alert alert-success" role="status">{{ success_message }}</div>
+      {% endif %}
+      {% if error_message %}
+      <div class="alert alert-error" role="alert">{{ error_message }}</div>
+      {% endif %}
+
+      <section class="dash-filter-bar">
+        <div>
+          <h1 class="card-title">Complaints &amp; Service Desk</h1>
+          <p class="field-helper">Manage complaint categories and resolve escalated guest issues directly</p>
+        </div>
+      </section>
+
+      <section class="dash-crud-split">
+        <article class="dash-panel">
+          <h2 class="section-title">Complaint Categories</h2>
+          <form method="post" class="dash-inline-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_category">
+            <div style="flex:1;min-width:170px;">
+              <label class="field-label" for="new-comp-cat">Add Non-Service Category</label>
+              <input id="new-comp-cat" name="name" type="text" maxlength="80" class="field-input" required placeholder="e.g. Ambience">
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:auto;min-height:44px;padding:0 16px;">Add Category</button>
+          </form>
+
+          <div class="dash-tags-grid" style="margin-top:8px;">
+            {% for cat in categories %}
+            <span class="tag-pill {% if cat.is_service_request %}dash-pill-busy{% endif %}">
+              {{ cat.name }}{% if cat.is_service_request %} (Service Request){% endif %}
+            </span>
+            {% endfor %}
+          </div>
+        </article>
+
+        <article class="dash-panel">
+          <h2 class="section-title">Recent Guest Complaints &amp; Calls ({{ complaints|length }})</h2>
+          <div class="dash-list">
+            {% for comp in complaints %}
+            <div class="dash-staff-card">
+              <div class="dash-panel-head">
+                <div>
+                  <strong>{{ comp.category.name }}</strong>
+                  ·
+                  {% if comp.session.table_id %}Table {{ comp.session.table.table_number }}{% else %}Takeaway{% endif %}
+                  <div class="field-helper">
+                    {{ comp.session.customer.name|default:comp.session.customer.phone_number }} · {{ comp.raised_at|date:"d M, H:i" }}
+                  </div>
+                </div>
+                <span class="tag-pill {% if comp.status == 'open' %}dash-pill-busy{% endif %}">
+                  {{ comp.get_status_display }}
+                </span>
+              </div>
+
+              {% if comp.description %}
+              <p style="margin:0;font-size:0.9375rem;">{{ comp.description }}</p>
+              {% endif %}
+
+              {% if comp.status == "resolved" %}
+              <div class="field-helper">
+                Resolved by {{ comp.resolved_by.username|default:"staff" }}{% if comp.resolution_note %}: {{ comp.resolution_note }}{% endif %}
+              </div>
+              {% else %}
+              <div class="dash-item-actions" style="flex-wrap:wrap;width:100%;">
+                {% if comp.status == "open" %}
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="acknowledge_complaint">
+                  <input type="hidden" name="complaint_id" value="{{ comp.pk }}">
+                  <button type="submit" class="kds-tool-btn">Acknowledge</button>
+                </form>
+                {% endif %}
+                <form method="post" class="dash-inline-form" style="flex:1;min-width:210px;">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="resolve_complaint">
+                  <input type="hidden" name="complaint_id" value="{{ comp.pk }}">
+                  <input type="text" name="resolution_note" class="field-input" style="flex:1;min-width:150px;" placeholder="{% if comp.category.is_service_request %}Optional note{% else %}Required resolution note{% endif %}" aria-label="Resolution note for complaint {{ comp.pk }}">
+                  <button type="submit" class="btn btn-primary" style="width:auto;min-height:42px;padding:0 14px;">Resolve</button>
+                </form>
+              </div>
+              {% endif %}
+            </div>
+            {% empty %}
+            <p class="field-helper">No guest complaints or Call Waiter requests recorded yet.</p>
+            {% endfor %}
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

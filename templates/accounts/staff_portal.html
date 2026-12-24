@@ -22,8 +22,9 @@
   </div>
 
   <div class="secondary-actions">
-    {% if staff_user.role == "admin" and staff_user.is_staff %}
-    <a class="btn btn-secondary" href="/admin/">Open Master Admin Database</a>
+    {% if staff_user.role == "admin" %}
+    <a class="btn btn-secondary" href="/dashboard/">Open Admin Dashboard</a>
+    <a class="btn btn-secondary" href="/dashboard/menu/">Manage Menu &amp; Staff</a>
     {% endif %}
 
     <form method="post" action="/staff/logout/" data-loading-form>
