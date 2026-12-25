@@ -7,6 +7,7 @@ from django.views.decorators.http import require_http_methods
 from accounts.decorators import customer_required, get_authenticated_customer, staff_role_required
 from accounts.models import Customer, StaffUser
 from accounts.services.auth import (
+    get_active_staff_sessions,
     get_staff_home_url,
     login_customer,
     login_staff,
@@ -172,11 +173,7 @@ def customer_logout_view(request):
 
 @require_http_methods(["GET", "POST"])
 def staff_login_view(request):
-    user = getattr(request, "user", None)
     raw_next = request.GET.get("next") or request.POST.get("next") or ""
-    if user and user.is_authenticated and user.is_active and hasattr(user, "role"):
-        return redirect(safe_next_url(request, raw_next, get_staff_home_url(user)))
-
     username_input = ""
     error_message = ""
 
@@ -190,6 +187,16 @@ def staff_login_view(request):
             login_staff(request, staff_user)
             return redirect(safe_next_url(request, raw_next, get_staff_home_url(staff_user)))
 
+    active_staff = [
+        {
+            "role": role,
+            "role_label": user.get_role_display(),
+            "username": user.username,
+            "home_url": get_staff_home_url(user),
+        }
+        for role, user in get_active_staff_sessions(request).items()
+    ]
+
     return render(
         request,
         "accounts/staff_login.html",
@@ -197,6 +204,7 @@ def staff_login_view(request):
             "username_input": username_input,
             "error_message": error_message,
             "next_url": safe_next_url(request, raw_next, ""),
+            "active_staff_sessions": active_staff,
             **_dev_context(),
         },
     )
@@ -205,7 +213,8 @@ def staff_login_view(request):
 @require_http_methods(["GET", "POST"])
 def staff_logout_view(request):
     if request.method == "POST":
-        logout_staff(request)
+        role = (request.POST.get("role") or "").strip() or None
+        logout_staff(request, role=role)
         return redirect("/staff/login/")
     return redirect("/staff/")
 

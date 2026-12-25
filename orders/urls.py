@@ -25,6 +25,7 @@ urlpatterns = [
     path("waiter/assist/", views.waiter_assist_view, name="waiter_assist"),
     path("api/waiter/sessions/<uuid:session_id>/verify/", views.api_waiter_verify_session_view, name="api_waiter_verify"),
     path("api/waiter/sessions/<uuid:session_id>/reject/", views.api_waiter_reject_session_view, name="api_waiter_reject"),
+    path("api/waiter/sessions/<uuid:session_id>/bill/", views.api_waiter_request_bill_view, name="api_waiter_request_bill"),
     path("api/waiter/orders/<int:order_id>/served/", views.api_waiter_mark_served_view, name="api_waiter_served"),
     path("api/waiter/complaints/<int:complaint_id>/acknowledge/", views.api_waiter_acknowledge_complaint_view, name="api_waiter_complaint_ack"),
     path("api/waiter/complaints/<int:complaint_id>/resolve/", views.api_waiter_resolve_complaint_view, name="api_waiter_complaint_resolve"),

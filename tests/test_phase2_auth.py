@@ -208,13 +208,24 @@ class AuthFlowAndDecoratorsTests(TestCase):
         self.assertEqual(bad_login.status_code, 200)
         self.assertFalse(bad_login.wsgi_request.user.is_authenticated)
 
-        # Valid staff login rotates key and sets 12-hour expiry
+        # Valid staff login rotates role-specific session key and sets 12-hour expiry without touching customer sessionid
+        from importlib import import_module
+        from django.conf import settings
+
         self.client.get("/staff/login/")
-        old_key = self.client.session.session_key
+        old_customer_key = self.client.session.session_key
         ok_login = self.client.post("/staff/login/", {"username": "waiter_p2", "password": "WaiterPass123!"})
         self.assertEqual(ok_login.status_code, 302)
-        self.assertNotEqual(self.client.session.session_key, old_key)
-        self.assertEqual(self.client.session.get_expiry_age(), 12 * 60 * 60)
+        self.assertEqual(self.client.session.session_key, old_customer_key)
+        self.assertIn("dineiq_waiter_sid", self.client.cookies)
+        waiter_sid = self.client.cookies["dineiq_waiter_sid"].value
+        waiter_store = import_module(settings.SESSION_ENGINE).SessionStore(session_key=waiter_sid)
+        self.assertEqual(waiter_store.get_expiry_age(), 12 * 60 * 60)
+
+        # Second login rotates the waiter role session key (BR-03)
+        ok_login2 = self.client.post("/staff/login/", {"username": "waiter_p2", "password": "WaiterPass123!"})
+        self.assertEqual(ok_login2.status_code, 302)
+        self.assertNotEqual(self.client.cookies["dineiq_waiter_sid"].value, waiter_sid)
 
         # Wrong role gets 403 on kitchen-only decorated view/API
         @staff_role_required("kitchen", "admin", api=True)

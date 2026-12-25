@@ -21,11 +21,16 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Cart state keyed by menu_item_id: { quantity, note }
+  const CART_STORAGE_KEY = sessionId ? `dineiq_cart_${sessionId}` : "";
+  const POLL_INTERVAL_MS = 2500;
+  const POLL_TIMEOUT_MS = 4500;
   const cart = new Map();
   let currentClientRequestId = null;
   let sessionStatus = initialStatus;
   let pollFailures = 0;
   let pollTimer = null;
+  let pollInFlight = false;
+  let sessionEnded = false;
 
   const stickyBar = document.getElementById("sticky-cart-bar");
   const stickySummary = document.getElementById("sticky-cart-summary");
@@ -42,6 +47,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const runningTotalEl = document.getElementById("running-subtotal");
   const verifyBannerEl = document.getElementById("table-verify-banner");
   const pollErrorEl = document.getElementById("poll-connection-alert");
+  const menuSyncPillEl = document.getElementById("menu-sync-pill");
+  const menuSyncTextEl = document.getElementById("menu-sync-text");
+  const menuRefreshBtn = document.getElementById("menu-refresh-btn");
   const aiForm = document.getElementById("ai-search-form");
   const aiInput = document.getElementById("ai-search-input");
   const aiPanel = document.getElementById("ai-results-panel");
@@ -267,6 +275,61 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  function saveCartToStorage() {
+    if (!CART_STORAGE_KEY) return;
+    try {
+      if (cart.size === 0) {
+        localStorage.removeItem(CART_STORAGE_KEY);
+      } else {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(Array.from(cart.entries())));
+      }
+    } catch (_e) {
+      // Ignore quota / private-mode storage errors
+    }
+  }
+
+  function restoreCartFromStorage() {
+    if (!CART_STORAGE_KEY || sessionStatus.status !== "active") return;
+    try {
+      const raw = localStorage.getItem(CART_STORAGE_KEY);
+      if (!raw) return;
+      const entries = JSON.parse(raw);
+      if (!Array.isArray(entries)) return;
+      entries.forEach(([rawId, entry]) => {
+        const id = Number(rawId);
+        const item = itemMap.get(id);
+        if (!item || !item.is_available || !entry) return;
+        const qty = Math.max(1, Math.min(20, Number(entry.quantity || 1)));
+        const note = String(entry.note || "").slice(0, 200);
+        cart.set(id, { quantity: qty, note });
+        const noteInput = document.getElementById(`note-${id}`);
+        if (noteInput && note) {
+          noteInput.value = note;
+        }
+      });
+    } catch (_e) {
+      // Ignore malformed storage
+    }
+  }
+
+  async function fetchWithTimeout(url, options = {}, timeoutMs = POLL_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const tid = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      window.clearTimeout(tid);
+    }
+  }
+
+  async function safeParseJson(res) {
+    try {
+      return await res.json();
+    } catch (_e) {
+      return null;
+    }
+  }
+
   function updateCartQty(itemId, nextQty) {
     resetClientRequestId();
     const clamped = Math.max(0, Math.min(20, nextQty));
@@ -276,6 +339,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       cart.set(itemId, { quantity: clamped, note: existing ? existing.note : "" });
     }
+    saveCartToStorage();
     cartErrorEl.hidden = true;
     renderCardControls();
     renderStickyCart();
@@ -299,8 +363,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const entry = cart.get(id);
       if (entry) {
         entry.note = input.value.slice(0, 200);
+        saveCartToStorage();
       } else if (input.value.trim()) {
         cart.set(id, { quantity: 1, note: input.value.slice(0, 200) });
+        saveCartToStorage();
         renderCardControls();
         renderStickyCart();
       }
@@ -388,22 +454,30 @@ document.addEventListener("DOMContentLoaded", () => {
       : "dine_in";
 
     try {
-      const resp = await fetch("/api/orders/", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": csrfToken,
+      const resp = await fetchWithTimeout(
+        "/api/orders/",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify({
+            client_request_id: ensureClientRequestId(),
+            order_type: orderType,
+            lang,
+            items,
+          }),
         },
-        body: JSON.stringify({
-          client_request_id: ensureClientRequestId(),
-          order_type: orderType,
-          lang,
-          items,
-        }),
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data.ok) {
-        const msg = data?.error?.message || "Could not place order. Please try again.";
+        8000
+      );
+      const data = await safeParseJson(resp);
+      if (!resp.ok || !data || !data.ok) {
+        const msg =
+          data?.error?.message ||
+          (resp.status === 403
+            ? "Session refreshed — please reload this page once and tap Place Order again."
+            : "Could not place order. Please try again.");
         cartErrorEl.textContent = msg;
         cartErrorEl.hidden = false;
         renderStickyCart();
@@ -412,6 +486,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       cart.clear();
+      saveCartToStorage();
       resetClientRequestId();
       if (parcelCheckbox) parcelCheckbox.checked = false;
       document.querySelectorAll("[data-note-input]").forEach((inp) => {
@@ -446,7 +521,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Do not wipe inline rating widget while a rating draft is open or focused
-    if (openRateItemId !== null || ordersContainer.contains(document.activeElement)) {
+    const activeInsideRate =
+      ordersContainer.contains(document.activeElement) &&
+      Boolean(document.activeElement && document.activeElement.closest(".rate-inline-box"));
+    if (openRateItemId !== null || activeInsideRate) {
       renderBillPanel(statusObj);
       renderSupportPanel(statusObj);
       renderStickyCart();
@@ -841,23 +919,39 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function postBillingJson(url, bodyObj, errEl) {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRFToken": csrfToken,
-      },
-      body: JSON.stringify(bodyObj || {}),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok) {
+    try {
+      const res = await fetchWithTimeout(
+        url,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify(bodyObj || {}),
+        },
+        8000
+      );
+      const data = await safeParseJson(res);
+      if (!res.ok || !data || !data.ok) {
+        if (errEl) {
+          errEl.textContent =
+            data?.error?.message ||
+            (res.status === 403
+              ? "Session refreshed — please reload this page once and retry."
+              : "Billing request failed.");
+          errEl.hidden = false;
+        }
+        return null;
+      }
+      return data.data;
+    } catch (_e) {
       if (errEl) {
-        errEl.textContent = data?.error?.message || "Billing request failed.";
+        errEl.textContent = "Network timeout. Please check connection and retry.";
         errEl.hidden = false;
       }
       return null;
     }
-    return data.data;
   }
 
   function buildKvRow(labelText, valText, modClass = "") {
@@ -1150,36 +1244,105 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       card.appendChild(reqBtn);
       billPanelEl.appendChild(card);
+      return;
+    }
+
+    const activeOrders = (statusObj.orders || []).filter((o) => o.status !== "cancelled");
+    if (statusObj.status === "active" && activeOrders.length > 0) {
+      const hintCard = document.createElement("article");
+      hintCard.className = "bill-card";
+      const hint = document.createElement("p");
+      hint.className = "field-helper";
+      if (!statusObj.is_owner) {
+        hint.textContent = "Only the table owner can request and pay the final bill.";
+      } else if (statusObj.is_dine_in) {
+        hint.textContent = "Bill unlocks automatically once all active dishes are marked served by your waiter.";
+      } else {
+        hint.textContent = "Pay button unlocks as soon as kitchen accepts your waiting takeaway order.";
+      }
+      hintCard.appendChild(hint);
+      billPanelEl.appendChild(hintCard);
+    }
+  }
+
+  function showPollNotice(message, isTerminal = false) {
+    if (menuSyncPillEl && menuSyncTextEl) {
+      menuSyncPillEl.classList.add("is-error");
+      menuSyncTextEl.textContent = isTerminal ? "Session Ended" : "Reconnecting...";
+    }
+    if (pollErrorEl) {
+      const textNode = pollErrorEl.querySelector("span") || pollErrorEl;
+      textNode.textContent = message;
+      pollErrorEl.hidden = false;
     }
   }
 
   async function fetchSessionStatus() {
-    if (!sessionId) return;
+    if (!sessionId || sessionEnded || pollInFlight) return;
+    pollInFlight = true;
     try {
-      const resp = await fetch(`/api/sessions/${sessionId}/status/?lang=${encodeURIComponent(lang)}`);
+      const resp = await fetchWithTimeout(
+        `/api/sessions/${sessionId}/status/?lang=${encodeURIComponent(lang)}`
+      );
+      if (resp.status === 401) {
+        sessionEnded = true;
+        showPollNotice("Your login session expired. Please sign in again to continue.", true);
+        return;
+      }
+      if (resp.status === 404) {
+        sessionEnded = true;
+        saveCartToStorage();
+        showPollNotice("This dining session is no longer active.", true);
+        return;
+      }
       if (!resp.ok) throw new Error("Poll failed");
-      const data = await resp.json();
-      if (data.ok) {
-        pollFailures = 0;
-        if (pollErrorEl) pollErrorEl.hidden = true;
-        renderOrdersStatus(data.data);
+      const data = await safeParseJson(resp);
+      if (!data || !data.ok) throw new Error("Payload error");
+
+      pollFailures = 0;
+      if (menuSyncPillEl && menuSyncTextEl) {
+        menuSyncPillEl.classList.remove("is-error");
+        menuSyncTextEl.textContent = "Live";
+      }
+      if (pollErrorEl) pollErrorEl.hidden = true;
+      renderOrdersStatus(data.data);
+      if (data.data.status === "paid" || data.data.status === "closed") {
+        cart.clear();
+        saveCartToStorage();
       }
     } catch (_e) {
       pollFailures += 1;
-      if (pollFailures >= 3 && pollErrorEl) {
-        pollErrorEl.hidden = false;
+      if (pollFailures >= 2) {
+        showPollNotice("Connection lost, retrying automatically...");
       }
+    } finally {
+      pollInFlight = false;
     }
   }
 
   function scheduleNextPoll() {
     if (pollTimer) window.clearTimeout(pollTimer);
-    if (document.hidden) return;
+    if (document.hidden || sessionEnded) return;
     pollTimer = window.setTimeout(async () => {
       await fetchSessionStatus();
       scheduleNextPoll();
-    }, 9000);
+    }, POLL_INTERVAL_MS);
   }
+
+  if (menuRefreshBtn) {
+    menuRefreshBtn.addEventListener("click", async () => {
+      menuRefreshBtn.disabled = true;
+      menuRefreshBtn.textContent = "Syncing...";
+      await fetchSessionStatus();
+      menuRefreshBtn.disabled = false;
+      menuRefreshBtn.textContent = "Refresh";
+      scheduleNextPoll();
+    });
+  }
+
+  window.addEventListener("online", () => {
+    fetchSessionStatus().then(scheduleNextPoll);
+  });
 
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
@@ -1339,12 +1502,14 @@ document.addEventListener("DOMContentLoaded", () => {
         reorderBannerEl.textContent = msgParts.join(" ");
         reorderBannerEl.hidden = false;
       }
+      saveCartToStorage();
       resetClientRequestId();
     } catch (_err) {
       // Ignore malformed reorder storage
     }
   }
 
+  restoreCartFromStorage();
   applyPendingReorderCart();
   renderCardControls();
   renderOrdersStatus(sessionStatus);

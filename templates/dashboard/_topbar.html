@@ -36,6 +36,7 @@
       {% endif %}
       <form method="post" action="/staff/logout/">
         {% csrf_token %}
+        <input type="hidden" name="role" value="admin">
         <button type="submit" class="kds-tool-btn">Sign Out ({{ staff_user.username }})</button>
       </form>
     </div>

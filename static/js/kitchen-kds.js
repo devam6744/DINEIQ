@@ -8,12 +8,16 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("kitchen-initial-json")?.textContent || "{}"
   );
 
+  const POLL_INTERVAL_MS = 2500;
+  const POLL_TIMEOUT_MS = 4500;
   let activeFilter = "all";
   let alertsEnabled = localStorage.getItem("dineiq_kds_alerts") === "1";
   let audioCtx = null;
   let unseenAlertCount = 0;
   let pollFailures = 0;
   let pollTimer = null;
+  let pollInFlight = false;
+  let authExpired = false;
   const seenKeys = new Set();
 
   // Seed seen keys from initial load so first load never triggers an alert flood (Section 10)
@@ -28,6 +32,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const pollErrorEl = document.getElementById("kds-poll-error");
   const actionErrorEl = document.getElementById("kds-action-error");
   const alertsBtn = document.getElementById("kds-alerts-btn");
+  const refreshBtn = document.getElementById("kds-refresh-btn");
+  const syncAgeEl = document.getElementById("kds-sync-age");
   const stockBtn = document.getElementById("kds-stock-btn");
   const stockModal = document.getElementById("kds-stock-modal");
   const stockCloseBtn = document.getElementById("kds-stock-close");
@@ -102,24 +108,51 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  async function fetchWithTimeout(url, options = {}, timeoutMs = POLL_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const tid = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      window.clearTimeout(tid);
+    }
+  }
+
   async function postKitchenApi(url, bodyObj = {}) {
     actionErrorEl.hidden = true;
     try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": csrfToken,
+      const res = await fetchWithTimeout(
+        url,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify(bodyObj),
         },
-        body: JSON.stringify(bodyObj),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
+        8000
+      );
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (_e) {
+        data = null;
+      }
+      if (res.status === 401 || res.status === 403) {
+        actionErrorEl.textContent =
+          data?.error?.message || "Kitchen session expired or refreshed. Please reload or sign in at /staff/login/.";
+        actionErrorEl.hidden = false;
+        renderOrders();
+        return false;
+      }
+      if (!res.ok || !data || !data.ok) {
         actionErrorEl.textContent = data?.error?.message || "Action failed. Refreshing queue.";
         actionErrorEl.hidden = false;
       }
       await fetchKitchenFeed();
-      return Boolean(res.ok && data.ok);
+      renderOrders();
+      return Boolean(res.ok && data && data.ok);
     } catch (_err) {
       actionErrorEl.textContent = "Network error while sending kitchen update. Please retry.";
       actionErrorEl.hidden = false;
@@ -387,8 +420,18 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   async function fetchKitchenFeed() {
+    if (authExpired || pollInFlight) return;
+    pollInFlight = true;
     try {
-      const res = await fetch("/api/kitchen/orders/");
+      const res = await fetchWithTimeout("/api/kitchen/orders/");
+      if (res.status === 401 || res.status === 403) {
+        authExpired = true;
+        livePillEl.classList.add("is-error");
+        liveTextEl.textContent = "Session expired";
+        pollErrorEl.textContent = "Kitchen sign-in expired. Please sign in again at /staff/login/.";
+        pollErrorEl.hidden = false;
+        return;
+      }
       if (!res.ok) throw new Error("Feed error");
       const payload = await res.json();
       if (!payload.ok) throw new Error("Feed payload error");
@@ -397,6 +440,9 @@ document.addEventListener("DOMContentLoaded", () => {
       livePillEl.classList.remove("is-error");
       liveTextEl.textContent = "Live Connected";
       pollErrorEl.hidden = true;
+      if (syncAgeEl) {
+        syncAgeEl.textContent = `· Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+      }
 
       let newAlert = false;
       (payload.data.orders || []).forEach((o) => {
@@ -423,21 +469,45 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } catch (_err) {
       pollFailures += 1;
-      if (pollFailures >= 3) {
+      if (pollFailures >= 2) {
         livePillEl.classList.add("is-error");
         liveTextEl.textContent = "Connection lost";
         pollErrorEl.hidden = false;
       }
+    } finally {
+      pollInFlight = false;
     }
   }
 
   function scheduleNextPoll() {
     if (pollTimer) window.clearTimeout(pollTimer);
+    if (authExpired) return;
     pollTimer = window.setTimeout(async () => {
       await fetchKitchenFeed();
       scheduleNextPoll();
-    }, 8000);
+    }, POLL_INTERVAL_MS);
   }
+
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", async () => {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = "Syncing...";
+      await fetchKitchenFeed();
+      refreshBtn.disabled = false;
+      refreshBtn.textContent = "Refresh";
+      scheduleNextPoll();
+    });
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      fetchKitchenFeed().then(scheduleNextPoll);
+    }
+  });
+
+  window.addEventListener("online", () => {
+    fetchKitchenFeed().then(scheduleNextPoll);
+  });
 
   updateAlertsButton();
   renderOrders();

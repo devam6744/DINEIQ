@@ -10,6 +10,7 @@
 - **Static files storage:** Use `whitenoise.storage.CompressedStaticFilesStorage` with `WHITENOISE_USE_FINDERS = True`.
 - **UI/UX Visual Direction:** Owner chose **Stitch Minimalist Clean Surface** (`#1F6F4A` Leaf, `#E3A21A` Turmeric, `#B3261E` Chilli, `#F3F5F4` Steel, `#17201C` Ink, self-hosted `Mukta`, custom SVG logo, real culinary dish photos in `static/img/dishes/`, zero emojis).
 - **Temporary Dev Quick-Access & Demo OTP:** Added `DEBUG=True`-only quick-login shortcuts (`/dev/quick-login/customer/` & `/dev/quick-login/staff/` + dev shortcut panel on `/`, `/login/`, `/staff/login/`) and `OTP_MODE=demo` (`123456`, strictly `DEBUG=True`-only) per owner request for local testing; both are blocked when `DEBUG=False` and **must be switched back (`OTP_MODE=console` + remove dev shortcuts) in Phase 11 hardening**.
+- **Role-scoped session isolation & 2.5s sync:** Separated staff auth into role-scoped cookies (`dineiq_kitchen_sid`, `dineiq_waiter_sid`, `dineiq_admin_sid`) via `accounts/middleware.py` (`RoleSessionMiddleware`), keeping customer `sessionid` and cross-tab CSRF tokens isolated in one browser; added dedicated `POST /api/waiter/sessions/<id>/bill/` and updated Blueprint Section 9 & 10 (`2.5 s` polling with `4.5 s` timeout, `visibilitychange`/`online` wake-up, manual Refresh/Sync, and `localStorage` cart persistence).
 
 ## Completed
 - **Phase 0 (Setup):** Repo, `.env.example`, `venv/`, `requirements.txt`, Django 5.2 settings, docs.
@@ -59,6 +60,12 @@
   - Added `dashboard/admin_crud.py`, views in `dashboard/views.py`, routes in `dashboard/urls.py`, and Stitch CRUD templates for `/dashboard/menu/` (categories, tags scoped to category, bilingual `en`/`hi` dish create/edit, 2 MB image check, stock toggle), `/dashboard/tables/` (add table + auto QR PNG + occupancy), `/dashboard/staff/` (create, password reset, deactivate/reactivate — never delete per Section 5.1), and `/dashboard/complaints/` (add non-service categories, acknowledge & resolve complaints).
   - Enriched `tables/management/commands/seed_demo.py` with `_seed_demo_analytics()`: idempotent historical paid cash/online bills (`DIQ-SEED-001`..`007`), `needs_attention` bill, item co-occurrences (`ItemCombination`), ratings (`Feedback`), sample complaints + Call Waiter, and refreshed `Bestseller` tags while leaving all 6 tables free.
   - Tests & browser check: `tests/test_admin_custom_ui.py` passing and verified end-to-end across `1280x800` & `360x800`.
+
+- **Single-Browser Multi-Role Session Isolation & 2.5s Live Sync:**
+  - `accounts/middleware.py` (`RoleSessionMiddleware`) + `accounts/services/auth.py` + `config/settings.py`: isolated Customer (`sessionid`) from Kitchen (`dineiq_kitchen_sid`), Waiter (`dineiq_waiter_sid`), and Admin (`dineiq_admin_sid`) without clobbering cross-tab CSRF tokens; updated `/staff/login/` to show active staff sessions in the same browser and scoped `/staff/logout/` per role.
+  - `orders/views.py` + `orders/urls.py`: fixed `api_bill_request_view` so Customer bill requests no longer collide with active Staff cookies (`"Valid session_id is required."`), updated `bill_invoice_view`, and added `POST /api/waiter/sessions/<id>/bill/` for Waiter assisted billing.
+  - `static/js/{menu-cart,kitchen-kds,waiter-panel}.js` & templates: `2.5 s` non-overlapping polling with `4.5 s` `AbortController` timeout, `visibilitychange`/`online` instant sync, manual `Refresh`/`Sync` controls, `401`/`403` auth-expired recovery, `localStorage` cart & cooking note persistence across language switches/reloads, fixed `#orders-container` status-render freeze, and added bill-readiness helper copy on `/menu/`.
+  - Tests & live browser verification: `tests/test_session_isolation.py` + updated `tests/test_phase2_auth.py` — full suite (`64` tests) passed; live single-browser 4-role E2E + `360x800` check passed.
 
 ## Pending
 - Phase 11: Final hardening — Section 11 & 12 audit, README update, demo rehearsal, removing temporary `DEBUG` quick-login routes, and switching `OTP_MODE` back to `console` in `.env` per owner plan.

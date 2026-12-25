@@ -203,7 +203,16 @@
 
   <section class="orders-panel" aria-labelledby="orders-heading">
     <div class="section-header">
-      <h2 id="orders-heading" class="section-title">Your Orders</h2>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2 id="orders-heading" class="section-title">Your Orders</h2>
+        <span id="menu-sync-pill" class="kds-live-pill" aria-live="polite">
+          <span class="kds-live-dot" aria-hidden="true"></span>
+          <span id="menu-sync-text">Live</span>
+        </span>
+        <button type="button" id="menu-refresh-btn" class="note-toggle-btn" style="margin-top:0;min-height:44px;padding:6px 10px;border:1px solid var(--color-border);border-radius:var(--radius-sm);">
+          Refresh
+        </button>
+      </div>
       <span class="section-count">Subtotal: <strong id="running-subtotal" class="tabular-nums">₹{{ initial_status.running_subtotal }}</strong></span>
     </div>
     <div id="orders-container"></div>

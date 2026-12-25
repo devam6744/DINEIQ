@@ -8,6 +8,7 @@ from django.views.decorators.http import require_http_methods
 from accounts.decorators import customer_required, get_authenticated_customer, staff_role_required
 from accounts.models import StaffUser
 from accounts.responses import json_error, json_ok
+from accounts.services.auth import get_staff_user_for_roles
 from complaints.services import ComplaintError, raise_complaint_or_call, serialize_session_complaint
 from orders.models import Bill
 from orders.services.billing import (
@@ -439,10 +440,31 @@ def api_bill_request_view(request):
     if err is not None:
         return err
 
-    if request.user.is_authenticated and request.user.is_active:
-        if request.user.role not in (StaffUser.Role.WAITER, StaffUser.Role.ADMIN):
+    raw_sid = (payload.get("session_id") or "").strip()
+    customer = get_authenticated_customer(request)
+
+    # Customer bill request always takes precedence when no explicit session_id is supplied,
+    # preventing collisions when Staff and Customer share one browser across tabs.
+    if not raw_sid and customer is not None:
+        session, is_owner = get_participant_session(request, customer)
+        if session is None:
+            return json_error("NO_ACTIVE_SESSION", "No open session found.", status=409)
+        try:
+            bill = request_bill(
+                session,
+                is_owner=is_owner,
+                redeem_points=bool(payload.get("redeem_points")),
+            )
+        except BillingError as exc:
+            return json_error(exc.code, exc.message, status=exc.status)
+        return json_ok({"bill": serialize_bill(bill)})
+
+    staff_user = get_staff_user_for_roles(
+        request, StaffUser.Role.WAITER, StaffUser.Role.ADMIN, StaffUser.Role.KITCHEN
+    )
+    if staff_user is not None:
+        if staff_user.role not in (StaffUser.Role.WAITER, StaffUser.Role.ADMIN):
             return json_error("FORBIDDEN", "Only table owner or waiter/admin can request a bill.", status=403)
-        raw_sid = (payload.get("session_id") or "").strip()
         try:
             sid_uuid = uuid.UUID(raw_sid)
         except (ValueError, TypeError, AttributeError):
@@ -451,24 +473,23 @@ def api_bill_request_view(request):
         if session is None:
             return json_error("NOT_FOUND", "Session not found.", status=404)
         try:
-            bill = request_bill(session, staff_user=request.user, redeem_points=False)
+            bill = request_bill(session, staff_user=staff_user, redeem_points=False)
         except BillingError as exc:
             return json_error(exc.code, exc.message, status=exc.status)
         return json_ok({"bill": serialize_bill(bill)})
 
-    customer = get_authenticated_customer(request)
-    if customer is None:
-        return json_error("UNAUTHORIZED", "Please log in to request the bill.", status=401)
-    session, is_owner = get_participant_session(request, customer)
-    if session is None:
-        return json_error("NO_ACTIVE_SESSION", "No open session found.", status=409)
+    return json_error("UNAUTHORIZED", "Please log in to request the bill.", status=401)
 
+
+@staff_role_required(StaffUser.Role.WAITER, StaffUser.Role.ADMIN, api=True)
+@require_http_methods(["POST"])
+def api_waiter_request_bill_view(request, session_id):
+    expire_stale()
+    session = TableSession.objects.select_related("customer").filter(pk=session_id).first()
+    if session is None:
+        return json_error("NOT_FOUND", "Session not found.", status=404)
     try:
-        bill = request_bill(
-            session,
-            is_owner=is_owner,
-            redeem_points=bool(payload.get("redeem_points")),
-        )
+        bill = request_bill(session, staff_user=request.user, redeem_points=False)
     except BillingError as exc:
         return json_error(exc.code, exc.message, status=exc.status)
     return json_ok({"bill": serialize_bill(bill)})
@@ -557,8 +578,13 @@ def api_waiter_mark_paid_view(request, bill_id: int):
 
 @require_http_methods(["GET"])
 def bill_invoice_view(request, bill_id: int):
-    is_staff = request.user.is_authenticated and request.user.is_active
-    customer = None if is_staff else get_authenticated_customer(request)
+    customer = None if request.GET.get("staff") == "1" else get_authenticated_customer(request)
+    staff_user = (
+        get_staff_user_for_roles(request, StaffUser.Role.WAITER, StaffUser.Role.ADMIN)
+        if customer is None
+        else None
+    )
+    is_staff = staff_user is not None
 
     if not is_staff and customer is None:
         return redirect(f"/login/?next=/bills/{bill_id}/pdf/")

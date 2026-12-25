@@ -24,12 +24,16 @@
           </a>
 
           <div class="waiter-status-group">
-            <span id="waiter-live-pill" class="kds-live-pill">
+            <span id="waiter-live-pill" class="kds-live-pill" aria-live="polite">
               <span class="kds-live-dot" aria-hidden="true"></span>
               <span id="waiter-live-text">Live</span>
             </span>
+            <button type="button" id="waiter-refresh-btn" class="kds-tool-btn" style="min-height:40px;padding:6px 10px;" aria-label="Refresh floor queue">
+              Sync
+            </button>
             <form method="post" action="/staff/logout/">
               {% csrf_token %}
+              <input type="hidden" name="role" value="waiter">
               <button type="submit" class="waiter-icon-btn" aria-label="Sign Out ({{ staff_user.username }})" title="Sign Out">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>

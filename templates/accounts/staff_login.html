@@ -11,6 +11,20 @@
 {% endblock %}
 
 {% block content %}
+{% if active_staff_sessions %}
+<aside class="auth-card" aria-label="Active Staff Sessions in This Browser" style="margin-bottom:16px;">
+  <h2 class="section-title">Active Staff Panels (This Browser)</h2>
+  <p class="field-helper">Each staff role keeps its own isolated session. Open an active tab or sign in to another role below.</p>
+  <div class="dev-btn-grid" style="margin-top:10px;">
+    {% for s in active_staff_sessions %}
+    <a class="btn btn-secondary" href="{{ s.home_url }}" style="width:auto;min-height:44px;">
+      Open {{ s.role_label }} ({{ s.username }})
+    </a>
+    {% endfor %}
+  </div>
+</aside>
+{% endif %}
+
 <section class="auth-card" aria-labelledby="staff-login-heading">
   <h1 id="staff-login-heading" class="card-title">Staff Sign In</h1>
   <p class="card-subtitle">

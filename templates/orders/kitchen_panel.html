@@ -35,6 +35,9 @@
         </nav>
 
         <div class="kds-actions-group">
+          <button type="button" id="kds-refresh-btn" class="kds-tool-btn" aria-label="Sync kitchen orders now">
+            Refresh
+          </button>
           <button type="button" id="kds-alerts-btn" class="kds-tool-btn" aria-pressed="false">
             Enable Alerts
           </button>
@@ -43,6 +46,7 @@
           </button>
           <form method="post" action="/staff/logout/">
             {% csrf_token %}
+            <input type="hidden" name="role" value="kitchen">
             <button type="submit" class="kds-tool-btn">Sign Out ({{ staff_user.username }})</button>
           </form>
         </div>
@@ -58,7 +62,7 @@
       <div class="kds-header-bar">
         <div>
           <h1 class="card-title">Active Kitchen Orders</h1>
-          <p class="field-helper">Sorted oldest first · Auto-syncs every 8 seconds</p>
+          <p class="field-helper">Sorted oldest first · Auto-syncs every 2.5s <span id="kds-sync-age"></span></p>
         </div>
         <div class="kds-legend" aria-label="Badge legend">
           <span class="kds-legend-item"><span class="kds-dot kds-dot--leaf"></span>Dine-In</span>

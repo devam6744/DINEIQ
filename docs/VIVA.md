@@ -207,6 +207,24 @@ Every Admin operational task now lives inside custom Stitch-styled `/dashboard/`
 2. **Q: When `seed_demo` adds a `"Call Waiter"` entry alongside food/service complaints, why does `/dashboard/` only show `2` Complaints?**
    **A:** `Call Waiter` uses `ComplaintCategory.is_service_request=True`, which `get_real_complaints_queryset()` excludes (`BR-41`, `T-16`) so routine table service calls never skew restaurant complaint KPIs.
 
+---
+
+## Single-Browser Multi-Role Session Isolation & 2.5s Live Sync
+
+### How It Works
+`accounts/middleware.py` (`RoleSessionMiddleware`) and `accounts/services/auth.py` separate Customer auth (`sessionid`, 30 days) from each Staff role's session (`dineiq_kitchen_sid`, `dineiq_waiter_sid`, `dineiq_admin_sid`, 12 hours each, stored in Django's `SessionStore` with rotated keys on login per `BR-03`). Customer bill requests on `/api/bill/request/` always prioritize the verified customer when no `session_id` is passed, while Waiter assisted bills have their dedicated `/api/waiter/sessions/<id>/bill/` endpoint. On the frontend, `menu-cart.js`, `kitchen-kds.js`, and `waiter-panel.js` poll every `2.5 s` with a `4.5 s` `AbortController` timeout, auto-sync on `visibilitychange` / `online`, expose manual Refresh/Sync controls, and persist customer cart items/notes per session in `localStorage`.
+
+### Why It Was Designed This Way
+- **Role-scoped cookies instead of one shared `sessionid`:** In live demos and multi-tab testing on one browser, logging in as Waiter or Admin previously overwrote `request.user` and rotated `csrftoken`, causing Customer `Request Bill` calls to enter the staff branch (`"Valid session_id is required."`) and breaking open tabs with 403 CSRF errors.
+- **2.5s non-overlapping `setTimeout` + `AbortController` + `localStorage` cart:** Eliminates stale kitchen/waiter queues on Wi-Fi hiccups, prevents frozen order timelines after button clicks inside `#orders-container`, and keeps customer carts intact across language switches (`en`/`hi`) and page reloads.
+
+### Likely Viva Questions & Answers
+1. **Q: If Customer, Waiter, Kitchen, and Admin are all signed in on one browser, can a Customer still call `/kitchen/` or `/waiter/`?**
+   **A:** No. Each role middleware lookup only resolves the cookie matching that panel's allowed roles, and every view and API still enforces `@customer_required` or `@staff_role_required(...)`, returning `403` or redirecting to `/staff/login/` if the required role session is missing.
+2. **Q: Why does polling use `setTimeout` after `fetch` finishes instead of `setInterval`?**
+   **A:** On slow mobile networks, `setInterval` stacks overlapping requests; scheduling the next `2.5 s` timer in `finally` after `AbortController` finishes guarantees at most one poll is in flight per tab at any moment.
+
+
 
 
 

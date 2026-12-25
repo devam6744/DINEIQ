@@ -306,7 +306,7 @@ Django admin for CRUD (staff, tables, categories, items, translations, tags, com
 | `/api/feedback/`, `/api/complaints/` | POST | participant | Feedback, complaint, call waiter |
 | `/orders/history/`, `/bills/<id>/pdf/` | GET | customer / staff per BR-37 | History, invoice |
 | `/api/orders/<id>/reorder/` | GET | customer, own order only | Items to add to cart (BR-52) |
-| `/api/waiter/sessions/<id>/{verify,reject}/` | POST | waiter, admin | Table verification |
+| `/api/waiter/sessions/<id>/{verify,reject,bill}/` | POST | waiter, admin | Table verification & assisted bill |
 | `/staff/login/`, `/staff/logout/` | GET, POST | staff | Staff auth |
 | `/kitchen/`, `/api/kitchen/orders/` | GET | kitchen, admin | Panel and feed |
 | `/api/kitchen/orders/<id>/{accept,reject,preparing,ready}/` | POST | kitchen, admin | Transitions |
@@ -319,15 +319,17 @@ Django admin for CRUD (staff, tables, categories, items, translations, tags, com
 **JSON shape:** `{"ok": true, "data": {...}}` or `{"ok": false, "error": {"code": "ITEM_UNAVAILABLE", "message": "..."}}`. Status: 400 invalid, 401 not logged in, 403 wrong role, 404 missing or not yours, 409 state conflict, 429 rate limited.
 
 ## 10. Polling and alerts
-- Kitchen and waiter feeds every 8 s; customer status every 8–10 s. Schedule the next request with `setTimeout` after the previous one finishes, so requests never overlap.
+- Kitchen, waiter, and customer status feeds poll every 2.5 s (2–3 s) with a 4.5 s request timeout and `setTimeout` after the previous request finishes, so requests never overlap.
+- All three panels trigger an immediate refresh on `visibilitychange` (tab wake-up), `online` reconnect, and manual Refresh/Sync tap.
 - A new unverified table order alerts the waiter; the kitchen is alerted only after verification.
 - The client remembers seen event keys (for example `order:42:ready`) and alerts only for new ones. No alert flood on first load.
 - Alert = sound + on-screen badge + tab title. Staff press **Enable alerts** once (browsers block sound without a tap).
 - Browser notifications are a bonus: they need HTTPS or localhost, and on Android Chrome must go through a service worker (`registration.showNotification`). Never depend on them.
-- Customer polling pauses when the tab is hidden. Staff polling continues (browsers may slow it).
-- After 3 failed polls show "Connection lost, retrying" and keep the last data.
+- Customer polling pauses when the tab is hidden and resumes immediately on focus. Staff polling continues (browsers may slow it).
+- After 2 failed polls show "Connection lost, retrying" and keep the last data; on `401`/`403` stop retrying and prompt sign-in.
 
 ## 11. Security checklist
+- Role-scoped session cookies (`sessionid` for Customer; `dineiq_kitchen_sid`, `dineiq_waiter_sid`, `dineiq_admin_sid` for Staff) keep Customer, Kitchen, Waiter, and Admin isolated even when demoed in separate tabs of the same browser, without clobbering cross-tab CSRF tokens.
 - CSRF token on every POST from JavaScript; only the webhook is exempt and it verifies the signature.
 - Every object lookup is scoped to the caller (participant, owner or role). Someone else's object returns 404.
 - Role decorator on every staff page **and** API.

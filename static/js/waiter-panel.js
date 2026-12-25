@@ -8,12 +8,16 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("waiter-initial-json")?.textContent || "{}"
   );
 
+  const POLL_INTERVAL_MS = 2500;
+  const POLL_TIMEOUT_MS = 4500;
   let activeFilter = "all";
   let alertsEnabled = localStorage.getItem("dineiq_waiter_alerts") === "1";
   let audioCtx = null;
   let unseenAlertCount = 0;
   let pollFailures = 0;
   let pollTimer = null;
+  let pollInFlight = false;
+  let authExpired = false;
   const seenKeys = new Set();
 
   function collectEventKeys(data) {
@@ -37,6 +41,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const actionSuccessEl = document.getElementById("waiter-action-success");
   const alertsBtn = document.getElementById("waiter-alerts-btn");
   const alertsLabelEl = document.getElementById("waiter-alerts-label");
+  const refreshBtn = document.getElementById("waiter-refresh-btn");
 
   const reasonModal = document.getElementById("waiter-reason-modal");
   const reasonTitleEl = document.getElementById("waiter-reason-title");
@@ -157,20 +162,46 @@ document.addEventListener("DOMContentLoaded", () => {
     if (fn) await fn(val);
   });
 
+  async function fetchWithTimeout(url, options = {}, timeoutMs = POLL_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const tid = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      window.clearTimeout(tid);
+    }
+  }
+
   async function postWaiterApi(url, bodyObj = {}, successMsg = "") {
     actionErrorEl.hidden = true;
     actionSuccessEl.hidden = true;
     try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": csrfToken,
+      const res = await fetchWithTimeout(
+        url,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify(bodyObj),
         },
-        body: JSON.stringify(bodyObj),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
+        8000
+      );
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (_e) {
+        data = null;
+      }
+      if (res.status === 401 || res.status === 403) {
+        actionErrorEl.textContent =
+          data?.error?.message || "Waiter session expired or refreshed. Please reload or sign in at /staff/login/.";
+        actionErrorEl.hidden = false;
+        renderQueue();
+        return false;
+      }
+      if (!res.ok || !data || !data.ok) {
         actionErrorEl.textContent = data?.error?.message || "Action failed. Refreshing queue.";
         actionErrorEl.hidden = false;
       } else if (successMsg) {
@@ -178,7 +209,8 @@ document.addEventListener("DOMContentLoaded", () => {
         actionSuccessEl.hidden = false;
       }
       await fetchWaiterFeed();
-      return Boolean(res.ok && data.ok);
+      renderQueue();
+      return Boolean(res.ok && data && data.ok);
     } catch (_err) {
       actionErrorEl.textContent = "Network error while updating queue. Please retry.";
       actionErrorEl.hidden = false;
@@ -465,8 +497,8 @@ document.addEventListener("DOMContentLoaded", () => {
       reqBillBtn.addEventListener("click", () => {
         reqBillBtn.disabled = true;
         postWaiterApi(
-          "/api/bill/request/",
-          { session_id: t.session_id },
+          `/api/waiter/sessions/${t.session_id}/bill/`,
+          {},
           `Assisted bill requested for Table ${t.table_number}.`
         );
       });
@@ -537,8 +569,18 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function fetchWaiterFeed() {
+    if (authExpired || pollInFlight) return;
+    pollInFlight = true;
     try {
-      const res = await fetch("/api/waiter/feed/");
+      const res = await fetchWithTimeout("/api/waiter/feed/");
+      if (res.status === 401 || res.status === 403) {
+        authExpired = true;
+        livePillEl.classList.add("is-error");
+        liveTextEl.textContent = "Expired";
+        pollErrorEl.textContent = "Waiter sign-in expired. Please sign in again at /staff/login/.";
+        pollErrorEl.hidden = false;
+        return;
+      }
       if (!res.ok) throw new Error("Feed error");
       const payload = await res.json();
       if (!payload.ok) throw new Error("Payload error");
@@ -566,21 +608,45 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } catch (_err) {
       pollFailures += 1;
-      if (pollFailures >= 3) {
+      if (pollFailures >= 2) {
         livePillEl.classList.add("is-error");
         liveTextEl.textContent = "Connection lost";
         pollErrorEl.hidden = false;
       }
+    } finally {
+      pollInFlight = false;
     }
   }
 
   function scheduleNextPoll() {
     if (pollTimer) window.clearTimeout(pollTimer);
+    if (authExpired) return;
     pollTimer = window.setTimeout(async () => {
       await fetchWaiterFeed();
       scheduleNextPoll();
-    }, 8000);
+    }, POLL_INTERVAL_MS);
   }
+
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", async () => {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = "...";
+      await fetchWaiterFeed();
+      refreshBtn.disabled = false;
+      refreshBtn.textContent = "Sync";
+      scheduleNextPoll();
+    });
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      fetchWaiterFeed().then(scheduleNextPoll);
+    }
+  });
+
+  window.addEventListener("online", () => {
+    fetchWaiterFeed().then(scheduleNextPoll);
+  });
 
   updateAlertsButton();
   renderQueue();
