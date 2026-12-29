@@ -16,10 +16,13 @@
       <div class="kds-topbar-inner">
         <div class="kds-brand-group">
           <a class="brand-link" href="/kitchen/">
-            <img src="{% static 'img/dineiq-logo.svg' %}" alt="" width="34" height="34">
-            <span>DineIQ</span>
+            <img src="{% static 'img/dineiq-logo.svg' %}" alt="" width="36" height="36">
+            <span>
+              <span>DineIQ</span>
+              <span class="brand-subtitle">Kitchen Display System</span>
+            </span>
           </a>
-          <span class="tag-pill">KDS</span>
+          <span class="context-badge context-badge--ember">KDS</span>
           <span id="kds-live-pill" class="kds-live-pill">
             <span class="kds-live-dot" aria-hidden="true"></span>
             <span id="kds-live-text">Live Connected</span>
@@ -59,9 +62,9 @@
       </div>
       <div id="kds-action-error" class="alert alert-error" role="alert" hidden></div>
 
-      <div class="kds-header-bar">
+      <div class="dash-filter-bar">
         <div>
-          <h1 class="card-title">Active Kitchen Orders</h1>
+          <h1 class="card-title" style="margin-bottom:2px;">Active Kitchen Orders</h1>
           <p class="field-helper">Sorted oldest first · Auto-syncs every 2.5s <span id="kds-sync-age"></span></p>
         </div>
         <div class="kds-legend" aria-label="Badge legend">
@@ -73,9 +76,9 @@
 
       <div id="kds-orders-grid" class="kds-grid"></div>
 
-      <div id="kds-empty-state" class="auth-card" hidden>
+      <div id="kds-empty-state" class="auth-card" style="max-width:none;text-align:center;padding:40px 24px;" hidden>
         <h2 class="card-title">Kitchen Queue Clear</h2>
-        <p class="card-subtitle">No active orders right now. New verified orders will appear automatically.</p>
+        <p class="card-subtitle" style="margin-bottom:0;">No active orders right now. New verified orders will appear automatically.</p>
       </div>
     </main>
   </div>
@@ -83,7 +86,7 @@
   <!-- Stock / Menu Availability Drawer Modal (BR-18) -->
   <div id="kds-stock-modal" class="kds-modal-backdrop" hidden>
     <div class="kds-modal" role="dialog" aria-modal="true" aria-labelledby="kds-stock-title">
-      <div class="sheet-head">
+      <div class="sheet-head" style="margin-bottom:12px;">
         <h2 id="kds-stock-title" class="section-title">Stock / Menu Availability</h2>
         <button type="button" id="kds-stock-close" class="sheet-close-btn" aria-label="Close stock drawer">✕</button>
       </div>
@@ -101,7 +104,7 @@
   <!-- Mandatory Reason Modal (Reject Order / Cancel Item, BR-17) -->
   <div id="kds-reason-modal" class="kds-modal-backdrop" hidden>
     <div class="kds-modal" role="dialog" aria-modal="true" aria-labelledby="kds-reason-title">
-      <h2 id="kds-reason-title" class="section-title">Reason Required</h2>
+      <h2 id="kds-reason-title" class="section-title" style="margin-bottom:10px;">Reason Required</h2>
       <form id="kds-reason-form" class="form-stack">
         <div class="chip-bar">
           <button type="button" class="filter-chip" data-reason-preset="Item out of stock">Out of stock</button>

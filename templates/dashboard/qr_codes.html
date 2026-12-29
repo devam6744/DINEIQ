@@ -1,42 +1,37 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>QR Codes — DineIQ Admin</title>
-  <link rel="icon" type="image/svg+xml" href="{% static 'img/dineiq-logo.svg' %}">
-  <link rel="stylesheet" href="{% static 'css/dineiq.css' %}">
-</head>
-<body>
-  <div class="kds-shell">
-    {% include "dashboard/_topbar.html" with active_tab="qr" %}
+{% extends "dashboard/_base.html" %}
+{% block title %}QR Codes — DineIQ Admin{% endblock %}
+{% block page_heading %}QR Print Studio{% endblock %}
+{% block page_sub %}Download or regenerate table &amp; takeaway QR codes using your active SITE_URL{% endblock %}
 
-    <main class="kds-main">
-      {% if regenerated_count %}
-      <div class="alert alert-success" role="status">
-        Regenerated {{ regenerated_count }} QR PNG file(s) using current SITE_URL.
-      </div>
-      {% endif %}
+{% block topbar_actions %}
+<form method="post">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-primary" style="width:auto;min-height:42px;padding:8px 16px;">Regenerate All QR PNGs</button>
+</form>
+{% endblock %}
 
-      <div class="dash-qr-grid">
-        <article class="dash-panel" style="text-align:center;">
-          <h2 class="section-title">Counter Takeaway QR</h2>
-          <p class="field-helper">/takeaway/</p>
-          <img src="/dashboard/qr/download/?target=takeaway" alt="Takeaway QR Code" width="160" height="160" style="margin:10px auto;display:block;">
-          <a href="/dashboard/qr/download/?target=takeaway" class="btn btn-secondary">Download PNG</a>
-        </article>
+{% block content %}
+{% if regenerated_count %}
+<div class="alert alert-success" role="status">
+  Regenerated {{ regenerated_count }} QR PNG file(s) using current SITE_URL.
+</div>
+{% endif %}
 
-        {% for t in tables %}
-        <article class="dash-panel" style="text-align:center;">
-          <h2 class="section-title">Table {{ t.table_number }}</h2>
-          <p class="field-helper">/menu/{{ t.id }}/</p>
-          <img src="/dashboard/qr/download/?table_number={{ t.table_number }}" alt="Table {{ t.table_number }} QR Code" width="160" height="160" style="margin:10px auto;display:block;">
-          <a href="/dashboard/qr/download/?table_number={{ t.table_number }}" class="btn btn-secondary">Download PNG</a>
-        </article>
-        {% endfor %}
-      </div>
-    </main>
-  </div>
-</body>
-</html>
+<div class="dash-qr-grid">
+  <article class="dash-panel" style="text-align:center;">
+    <h2 class="section-title">Counter Takeaway QR</h2>
+    <p class="field-helper">/takeaway/</p>
+    <img src="/dashboard/qr/download/?target=takeaway" alt="Takeaway QR Code" width="160" height="160" style="margin:10px auto;display:block;border-radius:12px;border:1px solid var(--border);padding:8px;background:#FFFFFF;">
+    <a href="/dashboard/qr/download/?target=takeaway" class="btn btn-secondary">Download PNG</a>
+  </article>
+
+  {% for t in tables %}
+  <article class="dash-panel" style="text-align:center;">
+    <h2 class="section-title">Table {{ t.table_number }}</h2>
+    <p class="field-helper">/menu/{{ t.id }}/</p>
+    <img src="/dashboard/qr/download/?table_number={{ t.table_number }}" alt="Table {{ t.table_number }} QR Code" width="160" height="160" style="margin:10px auto;display:block;border-radius:12px;border:1px solid var(--border);padding:8px;background:#FFFFFF;">
+    <a href="/dashboard/qr/download/?table_number={{ t.table_number }}" class="btn btn-secondary">Download PNG</a>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

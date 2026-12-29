@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" width="400" height="260" role="img" aria-label="Dish placeholder">
+  <defs>
+    <linearGradient id="ph-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F5EFE6"/>
+      <stop offset="100%" stop-color="#EAE0D2"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="260" fill="url(#ph-bg)"/>
+  <circle cx="200" cy="130" r="76" fill="#FFFFFF" stroke="#D8CEC0" stroke-width="3"/>
+  <circle cx="200" cy="130" r="58" fill="none" stroke="#C84B31" stroke-width="2" stroke-dasharray="6 6" opacity="0.5"/>
+  <path d="M174 106v32c0 8 5.5 14 13 15v27h8v-27c7.5-1 13-7 13-15v-32h-6v24h-6v-24h-6v24h-6v-24h-6v24h-4v-24h-6z" fill="#C84B31" opacity="0.85"/>
+  <path d="M225 106c-8 6-11 16-9 28 1 6 4 11 9 14v32h8V106h-8z" fill="#D97706" opacity="0.9"/>
+</svg>

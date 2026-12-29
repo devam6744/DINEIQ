@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Staff Login — DineIQ{% endblock %}
 
+{% block brand_sub %}Staff Operations{% endblock %}
+{% block showcase_kicker %}Unified Staff Command{% endblock %}
+{% block showcase_title %}Kitchen, Waiter &amp; Admin tools in one cohesive platform.{% endblock %}
+{% block showcase_sub %}Sign in with your role credentials for isolated 12-hour shift sessions with real-time order, verification, and analytics sync.{% endblock %}
+
 {% block topbar_badge %}
 <span class="context-badge context-badge--staff">
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -14,10 +19,10 @@
 {% if active_staff_sessions %}
 <aside class="auth-card" aria-label="Active Staff Sessions in This Browser" style="margin-bottom:16px;">
   <h2 class="section-title">Active Staff Panels (This Browser)</h2>
-  <p class="field-helper">Each staff role keeps its own isolated session. Open an active tab or sign in to another role below.</p>
-  <div class="dev-btn-grid" style="margin-top:10px;">
+  <p class="field-helper" style="margin-bottom:10px;">Each staff role keeps its own isolated session. Open an active tab or sign in to another role below.</p>
+  <div class="dev-btn-grid">
     {% for s in active_staff_sessions %}
-    <a class="btn btn-secondary" href="{{ s.home_url }}" style="width:auto;min-height:44px;">
+    <a class="btn btn-secondary" href="{{ s.home_url }}" style="width:auto;min-height:42px;">
       Open {{ s.role_label }} ({{ s.username }})
     </a>
     {% endfor %}
@@ -100,22 +105,22 @@
 
 {% if dev_mode %}
 <aside class="dev-panel" aria-label="Temporary Dev Staff Access">
-  <p class="dev-panel-title">Dev Quick Staff Sign-In (DEBUG only)</p>
+  <p class="dev-panel-title">Dev Quick Staff Login (DEBUG only)</p>
   <div class="dev-btn-grid">
     <form method="post" action="/dev/quick-login/staff/">
       {% csrf_token %}
       <input type="hidden" name="role" value="waiter">
-      <button type="submit" class="dev-chip">Waiter (waiter1)</button>
+      <button type="submit" class="dev-chip">Demo Waiter</button>
     </form>
     <form method="post" action="/dev/quick-login/staff/">
       {% csrf_token %}
       <input type="hidden" name="role" value="kitchen">
-      <button type="submit" class="dev-chip">Kitchen (kitchen1)</button>
+      <button type="submit" class="dev-chip">Demo Kitchen</button>
     </form>
     <form method="post" action="/dev/quick-login/staff/">
       {% csrf_token %}
       <input type="hidden" name="role" value="admin">
-      <button type="submit" class="dev-chip">Admin (admin)</button>
+      <button type="submit" class="dev-chip">Demo Admin</button>
     </form>
   </div>
 </aside>
@@ -123,5 +128,5 @@
 {% endblock %}
 
 {% block footer_link %}
-<a class="text-link-btn" href="/login/">Customer OTP Login</a>
+<a class="text-link-btn" href="/">Back to Customer Home</a>
 {% endblock %}

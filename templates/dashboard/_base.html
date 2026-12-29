@@ -1,0 +1,142 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Admin Console — DineIQ{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/dineiq-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/dineiq.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#admin-main-content">Skip to admin workspace</a>
+  <div {% block shell_attrs %}{% endblock %} class="admin-shell">
+    <aside id="admin-sidebar" class="admin-sidebar" aria-label="Admin Navigation">
+      <div class="admin-sidebar-top">
+        <a class="brand-link" href="/dashboard/">
+          <img src="{% static 'img/dineiq-logo.svg' %}" alt="" width="36" height="36">
+          <span>
+            <span>DineIQ</span>
+            <span class="brand-subtitle">Admin Console</span>
+          </span>
+        </a>
+
+        <nav class="admin-nav">
+          <a href="/dashboard/" class="admin-nav-link {% if request.path == '/dashboard/' or active_tab == 'analytics' %}is-active{% endif %}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/>
+            </svg>
+            <span>Analytics</span>
+          </a>
+          <a href="/dashboard/menu/" class="admin-nav-link {% if request.path == '/dashboard/menu/' or active_tab == 'menu' %}is-active{% endif %}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h10"/>
+            </svg>
+            <span>Menu &amp; Dishes</span>
+          </a>
+          <a href="/dashboard/tables/" class="admin-nav-link {% if request.path == '/dashboard/tables/' or active_tab == 'tables' %}is-active{% endif %}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 22h8M12 18v4"/>
+            </svg>
+            <span>Tables &amp; Sessions</span>
+          </a>
+          <a href="/dashboard/staff/" class="admin-nav-link {% if request.path == '/dashboard/staff/' or active_tab == 'staff' %}is-active{% endif %}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0-3-3.85"/>
+            </svg>
+            <span>Staff Directory</span>
+          </a>
+          <a href="/dashboard/complaints/" class="admin-nav-link {% if request.path == '/dashboard/complaints/' or active_tab == 'complaints' %}is-active{% endif %}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span>Complaints Desk</span>
+          </a>
+          <a href="/dashboard/day-end/" class="admin-nav-link {% if request.path == '/dashboard/day-end/' or active_tab == 'day_end' %}is-active{% endif %}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+            </svg>
+            <span>Day-End Report</span>
+          </a>
+          <a href="/dashboard/qr/" class="admin-nav-link {% if request.path == '/dashboard/qr/' or active_tab == 'qr' %}is-active{% endif %}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v7M14 20h3"/>
+            </svg>
+            <span>QR Print Studio</span>
+          </a>
+
+          <div class="admin-nav-divider" role="separator"></div>
+
+          <a href="/kitchen/" class="admin-nav-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 2v6m0 0a4 4 0 0 1 4 4v9H8v-9a4 4 0 0 1 4-4z"/>
+            </svg>
+            <span>Kitchen Display</span>
+          </a>
+          <a href="/waiter/" class="admin-nav-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            </svg>
+            <span>Waiter Queue</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="admin-sidebar-foot">
+        <div style="font-size:0.8125rem;color:#A8A29E;padding:0 6px;">
+          Signed in as <strong style="color:#FFFFFF;">{{ staff_user.username }}</strong>
+        </div>
+        <form method="post" action="/staff/logout/">
+          {% csrf_token %}
+          <input type="hidden" name="role" value="admin">
+          <button type="submit" class="kds-tool-btn" style="width:100%;">Sign Out</button>
+        </form>
+      </div>
+    </aside>
+
+    <div class="admin-workspace">
+      <header class="admin-topbar">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button type="button" id="admin-sidebar-toggle" class="admin-mobile-toggle" aria-label="Toggle admin menu" aria-expanded="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <div>
+            <strong style="font-size:1.05rem;">{% block page_heading %}Admin Operations{% endblock %}</strong>
+            <div class="field-helper">{% block page_sub %}Custom self-contained restaurant management suite{% endblock %}</div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          {% block topbar_actions %}{% endblock %}
+        </div>
+      </header>
+
+      <main id="admin-main-content" class="admin-main">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById("admin-sidebar-toggle");
+      var sidebar = document.getElementById("admin-sidebar");
+      if (!btn || !sidebar) return;
+      btn.addEventListener("click", function () {
+        var open = sidebar.classList.toggle("is-open");
+        btn.setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("click", function (e) {
+        if (sidebar.classList.contains("is-open") && !sidebar.contains(e.target) && !btn.contains(e.target)) {
+          sidebar.classList.remove("is-open");
+          btn.setAttribute("aria-expanded", "false");
+        }
+      });
+    })();
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

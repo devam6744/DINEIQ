@@ -5,7 +5,7 @@
 <section class="auth-card" aria-labelledby="landing-heading">
   <h1 id="landing-heading" class="card-title">Welcome to DineIQ</h1>
   <p class="card-subtitle">
-    Scan your table or counter QR code to browse the menu, order directly to the kitchen, and pay seamlessly.
+    Scan your table or counter QR code to browse the menu, customize your order, and pay seamlessly.
   </p>
 
   {% if customer %}
@@ -23,27 +23,28 @@
   <div class="secondary-actions">
     <a class="btn btn-primary" href="/menu/">Open My Dining Session</a>
     <a class="btn btn-secondary" href="/takeaway/">Takeaway Entry</a>
+    <a class="btn btn-secondary" href="/orders/history/">Order History &amp; Invoices</a>
     <form method="post" action="/logout/" data-loading-form>
       {% csrf_token %}
-      <button type="submit" class="btn btn-secondary" data-loading-label="Signing out...">Sign Out</button>
+      <button type="submit" class="btn btn-danger-outline" data-loading-label="Signing out...">Sign Out</button>
     </form>
   </div>
   {% else %}
   <ul class="role-list">
     <li>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6F4A" stroke-width="2" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.2" aria-hidden="true">
         <path d="M5 12l5 5L20 7"/>
       </svg>
       <span>Quick 6-digit OTP sign-in (no passwords)</span>
     </li>
     <li>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6F4A" stroke-width="2" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.2" aria-hidden="true">
         <path d="M5 12l5 5L20 7"/>
       </svg>
       <span>Live order tracking &amp; English / हिन्दी menu</span>
     </li>
     <li>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6F4A" stroke-width="2" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.2" aria-hidden="true">
         <path d="M5 12l5 5L20 7"/>
       </svg>
       <span>Earn loyalty points on every paid bill</span>

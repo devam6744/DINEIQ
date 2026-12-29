@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Staff Portal — DineIQ{% endblock %}
+{% block brand_sub %}Staff Operations{% endblock %}
 
 {% block topbar_badge %}
 <span class="context-badge context-badge--staff">{{ staff_user.get_role_display }}</span>
@@ -16,25 +17,23 @@
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
       <path d="M5 12l5 5L20 7"/>
     </svg>
-    <span>
-      Role authentication is active. Dedicated {{ staff_user.get_role_display }} dashboard unlocks in upcoming phases.
-    </span>
+    <span>Your {{ staff_user.get_role_display }} workspace is ready.</span>
   </div>
 
   <div class="secondary-actions">
     {% if staff_user.role == "admin" %}
-    <a class="btn btn-secondary" href="/dashboard/">Open Admin Dashboard</a>
+    <a class="btn btn-primary" href="/dashboard/">Open Admin Dashboard</a>
     <a class="btn btn-secondary" href="/dashboard/menu/">Manage Menu &amp; Staff</a>
     {% elif staff_user.role == "kitchen" %}
-    <a class="btn btn-secondary" href="/kitchen/">Open Kitchen Display</a>
+    <a class="btn btn-primary" href="/kitchen/">Open Kitchen Display</a>
     {% elif staff_user.role == "waiter" %}
-    <a class="btn btn-secondary" href="/waiter/">Open Waiter Floor Queue</a>
+    <a class="btn btn-primary" href="/waiter/">Open Waiter Floor Queue</a>
     {% endif %}
 
     <form method="post" action="/staff/logout/" data-loading-form>
       {% csrf_token %}
       <input type="hidden" name="role" value="{{ staff_user.role }}">
-      <button type="submit" class="btn btn-primary" data-loading-label="Signing out...">Sign Out</button>
+      <button type="submit" class="btn btn-danger-outline" data-loading-label="Signing out...">Sign Out</button>
     </form>
   </div>
 </section>

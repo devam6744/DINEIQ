@@ -224,6 +224,23 @@ Every Admin operational task now lives inside custom Stitch-styled `/dashboard/`
 2. **Q: Why does polling use `setTimeout` after `fetch` finishes instead of `setInterval`?**
    **A:** On slow mobile networks, `setInterval` stacks overlapping requests; scheduling the next `2.5 s` timer in `finally` after `AbortController` finishes guarantees at most one poll is in flight per tab at any moment.
 
+---
+
+## Full-Screen Culinary Ember & Espresso UI Architecture
+
+### How It Works
+All customer, kitchen, waiter, and custom admin templates share one cohesive CSS token system (`static/css/dineiq.css`) built on **Culinary Ember (`#C84B31`)**, **Roasted Espresso (`#1C1917`)**, **Saffron Gold (`#D97706`)**, and **Warm Alabaster (`#FAF8F5`)**. On `/menu/`, desktop users get a full-viewport 3-zone workspace (sticky Category Rail, AI Search + Dish Grid, and tabbed Cart / Live Orders & Bill Dock) that adapts to a 2-zone tablet view and a sticky bottom cart bar + slide-up sheet on `360 px` phones. Clicking any dish opens a Product Detail & Add-On modal (`#dish-detail-backdrop`) whose spice and prep chips compose safely into `OrderItem.note` (`<= 200` chars), while the topbar Profile button opens a Loyalty Wallet slide-over drawer. All Admin screens extend `templates/dashboard/_base.html` with a persistent dark-espresso sidebar and zero `/admin/` dependency.
+
+### Why It Was Designed This Way
+- **Composing add-ons into `OrderItem.note` (`<= 200` chars):** Delivers an e-commerce product customization experience (spice level, prep modifiers, custom notes) without altering database schemas or breaking server-side price integrity (`BR-11`).
+- **Pure CSS animations + `textContent` DOM rendering:** Keeps the frontend 100% dependency-free (plain HTML/CSS/JS), preserves XSS safety across all user-entered notes and complaints, and respects `prefers-reduced-motion`.
+
+### Likely Viva Questions & Answers
+1. **Q: Can dish add-on chips in the Product Detail modal alter the dish price on the client side?**
+   **A:** No. Add-ons and spice preferences compose into `OrderItem.note` only; the server continues to calculate all totals exclusively from `MenuItem.price` in the database (`BR-11`, `T-03`).
+2. **Q: How does the custom Admin console stay completely independent of Django's built-in `/admin/`?**
+   **A:** All catalog, table/QR, staff, complaint, day-end, and Chart.js analytics views are served under `/dashboard/*` via `dashboard/views.py` and `dashboard/admin_crud.py`, sharing `templates/dashboard/_base.html` and protected by `@staff_role_required("admin")`.
+
 
 
 

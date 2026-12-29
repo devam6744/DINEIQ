@@ -46,8 +46,8 @@ document.addEventListener("DOMContentLoaded", () => {
           {
             label: "Revenue (₹)",
             data: series.revenue,
-            backgroundColor: "#1F6F4A",
-            borderRadius: 6,
+            backgroundColor: "#C84B31",
+            borderRadius: 8,
           },
         ],
       },
@@ -68,8 +68,8 @@ document.addEventListener("DOMContentLoaded", () => {
           {
             label: "Qty Sold",
             data: topItems.map((i) => i.quantity),
-            backgroundColor: "#E3A21A",
-            borderRadius: 6,
+            backgroundColor: "#D97706",
+            borderRadius: 8,
           },
         ],
       },

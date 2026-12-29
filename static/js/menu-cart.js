@@ -32,6 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let pollInFlight = false;
   let sessionEnded = false;
 
+  // Mobile sticky bar & sheet elements
   const stickyBar = document.getElementById("sticky-cart-bar");
   const stickySummary = document.getElementById("sticky-cart-summary");
   const openCartBtn = document.getElementById("open-cart-btn");
@@ -43,6 +44,27 @@ document.addEventListener("DOMContentLoaded", () => {
   const cartErrorEl = document.getElementById("cart-error");
   const placeOrderBtn = document.getElementById("place-order-btn");
   const parcelCheckbox = document.getElementById("parcel-checkbox");
+
+  // Desktop persistent dock elements
+  const desktopCartLinesEl = document.getElementById("desktop-cart-lines");
+  const desktopCartRecsWrap = document.getElementById("desktop-cart-recs-wrap");
+  const desktopCartRecsList = document.getElementById("desktop-cart-recs-list");
+  const desktopCartErrorEl = document.getElementById("desktop-cart-error");
+  const desktopPlaceOrderBtn = document.getElementById("desktop-place-order-btn");
+  const desktopParcelCheckbox = document.getElementById("desktop-parcel-checkbox");
+  const desktopCartTotalPill = document.getElementById("desktop-cart-total-pill");
+  const desktopCartEstWrap = document.getElementById("desktop-cart-estimate");
+  const desktopEstSub = document.getElementById("desktop-est-sub");
+  const desktopEstGst = document.getElementById("desktop-est-gst");
+  const desktopEstTotal = document.getElementById("desktop-est-total");
+  const dockCartCountEl = document.getElementById("dock-cart-count");
+  const dockOrdersCountEl = document.getElementById("dock-orders-count");
+  const railCartBadgeEl = document.getElementById("rail-cart-badge");
+  const railOrdersBadgeEl = document.getElementById("rail-orders-badge");
+  const dockCartPane = document.getElementById("dock-cart-pane");
+  const dockOrdersPane = document.getElementById("dock-orders-pane");
+
+  // Orders, status, AI, modals
   const ordersContainer = document.getElementById("orders-container");
   const runningTotalEl = document.getElementById("running-subtotal");
   const verifyBannerEl = document.getElementById("table-verify-banner");
@@ -57,6 +79,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const aiList = document.getElementById("ai-results-list");
   const aiClearBtn = document.getElementById("ai-clear-btn");
   const pointsPillEl = document.getElementById("customer-points-pill");
+  const profilePointsValEl = document.getElementById("profile-points-val");
+  const profileLoyaltyBarEl = document.getElementById("profile-loyalty-bar");
+  const profileLoyaltyHintEl = document.getElementById("profile-loyalty-hint");
   const reorderBannerEl = document.getElementById("reorder-banner");
   const billPanelEl = document.getElementById("bill-panel");
   const supportPanelEl = document.getElementById("support-panel");
@@ -77,11 +102,49 @@ document.addEventListener("DOMContentLoaded", () => {
   const mockSucceedBtn = document.getElementById("mock-pay-succeed-btn");
   const mockFailBtn = document.getElementById("mock-pay-fail-btn");
   const mockCloseBtn = document.getElementById("mock-pay-close-btn");
+  const toastEl = document.getElementById("dineiq-toast");
+
+  // Dish detail & add-on modal
+  const detailBackdrop = document.getElementById("dish-detail-backdrop");
+  const detailCloseBtn = document.getElementById("dish-detail-close");
+  const detailImg = document.getElementById("dish-detail-img");
+  const detailBadges = document.getElementById("dish-detail-badges");
+  const detailPrice = document.getElementById("dish-detail-price");
+  const detailTitle = document.getElementById("dish-detail-title");
+  const detailDesc = document.getElementById("dish-detail-desc");
+  const detailCustomWrap = document.getElementById("dish-detail-custom-wrap");
+  const detailFooter = document.getElementById("dish-detail-footer");
+  const detailNoteInput = document.getElementById("dish-detail-note");
+  const detailDecBtn = document.getElementById("dish-detail-dec");
+  const detailIncBtn = document.getElementById("dish-detail-inc");
+  const detailQtyEl = document.getElementById("dish-detail-qty");
+  const detailAddBtn = document.getElementById("dish-detail-add-btn");
+
+  // Profile slide-over drawer
+  const profileBackdrop = document.getElementById("profile-drawer-backdrop");
+  const openProfileBtn = document.getElementById("open-profile-btn");
+  const closeProfileBtn = document.getElementById("close-profile-btn");
+
   let redeemChecked = false;
   let razorpayScriptPromise = null;
   let activeSupportMode = "complaint";
   let openRateItemId = null;
+  let toastTimer = null;
+  let activeDetailItemId = null;
+  let activeDetailQty = 1;
+  let activeSpice = "Regular";
+  const selectedAddons = new Set();
   const ratingDrafts = new Map();
+
+  function showToast(message) {
+    if (!toastEl || !message) return;
+    toastEl.textContent = message;
+    toastEl.hidden = false;
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toastEl.hidden = true;
+    }, 2600);
+  }
 
   function resetClientRequestId() {
     currentClientRequestId = null;
@@ -104,6 +167,29 @@ document.addEventListener("DOMContentLoaded", () => {
     return "₹" + Number(num).toFixed(2);
   }
 
+  function setActiveDockTab(tabName) {
+    document.querySelectorAll("[data-dock-tab]").forEach((btn) => {
+      const active = btn.dataset.dockTab === tabName;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    if (dockCartPane) dockCartPane.hidden = tabName !== "cart";
+    if (dockOrdersPane) dockOrdersPane.hidden = tabName !== "orders";
+  }
+
+  document.querySelectorAll("[data-dock-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => setActiveDockTab(btn.dataset.dockTab));
+  });
+
+  document.querySelectorAll("[data-dock-jump]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.dockJump;
+      setActiveDockTab(target);
+      const pane = target === "cart" ? dockCartPane : dockOrdersPane;
+      if (pane) pane.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  });
+
   function renderCardControls() {
     document.querySelectorAll("[data-item-card]").forEach((card) => {
       const id = Number(card.dataset.itemId);
@@ -111,6 +197,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!item || !item.is_available) return;
 
       const qtySlot = card.querySelector("[data-qty-slot]");
+      if (!qtySlot) return;
       const entry = cart.get(id);
       const qty = entry ? entry.quantity : 0;
 
@@ -120,7 +207,10 @@ document.addEventListener("DOMContentLoaded", () => {
         addBtn.type = "button";
         addBtn.className = "add-btn";
         addBtn.textContent = "+ Add";
-        addBtn.addEventListener("click", () => updateCartQty(id, 1));
+        addBtn.addEventListener("click", () => {
+          updateCartQty(id, 1);
+          showToast(`${item.name} added to cart`);
+        });
         qtySlot.appendChild(addBtn);
       } else {
         const box = document.createElement("div");
@@ -150,7 +240,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  function renderStickyCart() {
+  function computeCartTotals() {
     let totalCount = 0;
     let totalPrice = 0;
     cart.forEach((entry, id) => {
@@ -159,6 +249,15 @@ document.addEventListener("DOMContentLoaded", () => {
       totalCount += entry.quantity;
       totalPrice += Number(item.price) * entry.quantity;
     });
+    return { totalCount, totalPrice };
+  }
+
+  function renderStickyCart() {
+    const { totalCount, totalPrice } = computeCartTotals();
+
+    if (dockCartCountEl) dockCartCountEl.textContent = String(totalCount);
+    if (railCartBadgeEl) railCartBadgeEl.textContent = String(totalCount);
+    if (desktopCartTotalPill) desktopCartTotalPill.textContent = formatINR(totalPrice);
 
     if (totalCount === 0 || sessionStatus.status !== "active") {
       stickyBar.hidden = true;
@@ -167,19 +266,39 @@ document.addEventListener("DOMContentLoaded", () => {
       stickySummary.textContent = `${totalCount} item${totalCount > 1 ? "s" : ""} · ${formatINR(totalPrice)}`;
       placeOrderBtn.textContent = `Place Order · ${formatINR(totalPrice)}`;
     }
+
+    if (desktopCartEstWrap && desktopEstSub && desktopEstGst && desktopEstTotal) {
+      if (totalCount === 0) {
+        desktopCartEstWrap.hidden = true;
+      } else {
+        const gst = totalPrice * 0.05;
+        desktopEstSub.textContent = formatINR(totalPrice);
+        desktopEstGst.textContent = formatINR(gst);
+        desktopEstTotal.textContent = formatINR(totalPrice + gst);
+        desktopCartEstWrap.hidden = false;
+      }
+    }
+
+    if (desktopPlaceOrderBtn) {
+      desktopPlaceOrderBtn.disabled = totalCount === 0 || sessionStatus.status !== "active";
+      desktopPlaceOrderBtn.textContent =
+        totalCount > 0 ? `Place Order · ${formatINR(totalPrice)}` : "Place Order";
+    }
   }
 
-  function renderCartSheet() {
-    cartLinesEl.textContent = "";
+  function renderCartLinesInto(targetEl, placeBtnEl) {
+    if (!targetEl) return;
+    targetEl.textContent = "";
     if (cart.size === 0) {
       const p = document.createElement("p");
       p.className = "card-subtitle";
-      p.textContent = "Your cart is empty. Add dishes from the menu.";
-      cartLinesEl.appendChild(p);
-      placeOrderBtn.disabled = true;
+      p.style.margin = "4px 0";
+      p.textContent = "Your order tray is empty. Click any dish to customize and add it.";
+      targetEl.appendChild(p);
+      if (placeBtnEl) placeBtnEl.disabled = true;
       return;
     }
-    placeOrderBtn.disabled = sessionStatus.status !== "active";
+    if (placeBtnEl) placeBtnEl.disabled = sessionStatus.status !== "active";
 
     cart.forEach((entry, id) => {
       const item = itemMap.get(id);
@@ -189,6 +308,7 @@ document.addEventListener("DOMContentLoaded", () => {
       row.className = "cart-line-row";
 
       const left = document.createElement("div");
+      left.style.minWidth = "0";
       const title = document.createElement("strong");
       title.textContent = item.name;
       left.appendChild(title);
@@ -196,14 +316,28 @@ document.addEventListener("DOMContentLoaded", () => {
       if (entry.note) {
         const noteEl = document.createElement("div");
         noteEl.className = "field-helper";
-        noteEl.textContent = `Note: ${entry.note}`;
+        noteEl.textContent = entry.note;
         left.appendChild(noteEl);
       }
 
-      const priceEl = document.createElement("div");
+      const metaRow = document.createElement("div");
+      metaRow.style.display = "flex";
+      metaRow.style.alignItems = "center";
+      metaRow.style.gap = "10px";
+
+      const priceEl = document.createElement("span");
       priceEl.className = "field-helper tabular-nums";
-      priceEl.textContent = `${formatINR(Number(item.price) * entry.quantity)}`;
-      left.appendChild(priceEl);
+      priceEl.textContent = formatINR(Number(item.price) * entry.quantity);
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "note-toggle-btn";
+      editBtn.style.minHeight = "28px";
+      editBtn.textContent = "Edit";
+      editBtn.addEventListener("click", () => openDishDetail(id));
+
+      metaRow.append(priceEl, editBtn);
+      left.appendChild(metaRow);
 
       const box = document.createElement("div");
       box.className = "stepper-box";
@@ -225,16 +359,54 @@ document.addEventListener("DOMContentLoaded", () => {
 
       box.append(minus, count, plus);
       row.append(left, box);
-      cartLinesEl.appendChild(row);
+      targetEl.appendChild(row);
     });
+  }
+
+  function renderCartSheet() {
+    renderCartLinesInto(cartLinesEl, placeOrderBtn);
+    renderCartLinesInto(desktopCartLinesEl, desktopPlaceOrderBtn);
     fetchCartRecommendations();
   }
 
+  function renderRecListInto(wrapEl, listEl, recs) {
+    if (!wrapEl || !listEl) return;
+    listEl.textContent = "";
+    if (recs.length === 0) {
+      wrapEl.hidden = true;
+      return;
+    }
+    recs.forEach((rec) => {
+      const row = document.createElement("div");
+      row.className = "cart-rec-row";
+
+      const info = document.createElement("div");
+      const nm = document.createElement("strong");
+      nm.textContent = `${rec.name} · ${formatINR(rec.price)}`;
+      const why = document.createElement("div");
+      why.className = "field-helper";
+      why.textContent = rec.reason || "Recommended pairing";
+      info.append(nm, why);
+
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "add-btn";
+      addBtn.textContent = "+ Add";
+      addBtn.addEventListener("click", () => {
+        updateCartQty(rec.id, (cart.get(rec.id)?.quantity || 0) + 1);
+        showToast(`${rec.name} added`);
+      });
+
+      row.append(info, addBtn);
+      listEl.appendChild(row);
+    });
+    wrapEl.hidden = false;
+  }
+
   async function fetchCartRecommendations() {
-    if (!cartRecsWrap || !cartRecsList) return;
     if (cart.size === 0) {
-      cartRecsWrap.hidden = true;
-      cartRecsList.textContent = "";
+      if (cartRecsWrap) cartRecsWrap.hidden = true;
+      if (desktopCartRecsWrap) desktopCartRecsWrap.hidden = true;
       return;
     }
     const ids = Array.from(cart.keys()).join(",");
@@ -243,35 +415,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!res.ok) return;
       const payload = await res.json();
       const recs = payload?.data?.recommendations || [];
-      cartRecsList.textContent = "";
-      if (recs.length === 0) {
-        cartRecsWrap.hidden = true;
-        return;
-      }
-      recs.forEach((rec) => {
-        const row = document.createElement("div");
-        row.className = "cart-rec-row";
-
-        const info = document.createElement("div");
-        const nm = document.createElement("strong");
-        nm.textContent = `${rec.name} · ${formatINR(rec.price)}`;
-        const why = document.createElement("div");
-        why.className = "field-helper";
-        why.textContent = rec.reason || "Recommended pairing";
-        info.append(nm, why);
-
-        const addBtn = document.createElement("button");
-        addBtn.type = "button";
-        addBtn.className = "add-btn";
-        addBtn.textContent = "+ Add";
-        addBtn.addEventListener("click", () => updateCartQty(rec.id, 1));
-
-        row.append(info, addBtn);
-        cartRecsList.appendChild(row);
-      });
-      cartRecsWrap.hidden = false;
+      renderRecListInto(cartRecsWrap, cartRecsList, recs);
+      renderRecListInto(desktopCartRecsWrap, desktopCartRecsList, recs);
     } catch (_e) {
-      // Recommendations are optional enhancements; ignore silent errors
+      // Optional recommendations
     }
   }
 
@@ -284,7 +431,7 @@ document.addEventListener("DOMContentLoaded", () => {
         localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(Array.from(cart.entries())));
       }
     } catch (_e) {
-      // Ignore quota / private-mode storage errors
+      // Ignore storage quota errors
     }
   }
 
@@ -330,20 +477,190 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  function updateCartQty(itemId, nextQty) {
+  function updateCartQty(itemId, nextQty, customNote = undefined) {
     resetClientRequestId();
     const clamped = Math.max(0, Math.min(20, nextQty));
     const existing = cart.get(itemId);
     if (clamped === 0) {
       cart.delete(itemId);
     } else {
-      cart.set(itemId, { quantity: clamped, note: existing ? existing.note : "" });
+      const finalNote = customNote !== undefined ? customNote : existing ? existing.note : "";
+      cart.set(itemId, { quantity: clamped, note: finalNote });
+      const noteInput = document.getElementById(`note-${itemId}`);
+      if (noteInput && customNote !== undefined) {
+        noteInput.value = finalNote;
+      }
     }
     saveCartToStorage();
-    cartErrorEl.hidden = true;
+    if (cartErrorEl) cartErrorEl.hidden = true;
+    if (desktopCartErrorEl) desktopCartErrorEl.hidden = true;
     renderCardControls();
     renderStickyCart();
-    if (!cartBackdrop.hidden) renderCartSheet();
+    renderCartSheet();
+  }
+
+  // Sync parcel checkboxes between desktop dock and mobile sheet
+  if (parcelCheckbox && desktopParcelCheckbox) {
+    parcelCheckbox.addEventListener("change", () => {
+      desktopParcelCheckbox.checked = parcelCheckbox.checked;
+    });
+    desktopParcelCheckbox.addEventListener("change", () => {
+      parcelCheckbox.checked = desktopParcelCheckbox.checked;
+    });
+  }
+
+  // E-Commerce Dish Detail & Add-On Modal
+  function updateDetailBtnLabel() {
+    if (!detailAddBtn || activeDetailItemId === null) return;
+    const item = itemMap.get(activeDetailItemId);
+    if (!item) return;
+    const total = Number(item.price) * activeDetailQty;
+    detailAddBtn.textContent = `${cart.has(activeDetailItemId) ? "Update Tray" : "Add to Order"} · ${formatINR(total)}`;
+  }
+
+  function openDishDetail(itemId) {
+    const item = itemMap.get(Number(itemId));
+    if (!item || !detailBackdrop) return;
+    activeDetailItemId = item.id;
+    const existing = cart.get(item.id);
+    activeDetailQty = existing ? existing.quantity : 1;
+
+    detailImg.src = item.image_url || "/static/img/dish-placeholder.svg";
+    detailImg.alt = item.name;
+    detailImg.onerror = () => {
+      detailImg.src = "/static/img/dish-placeholder.svg";
+    };
+
+    detailBadges.textContent = "";
+    const catPill = document.createElement("span");
+    catPill.className = "tag-pill";
+    catPill.textContent = item.category_name || "Dish";
+    detailBadges.appendChild(catPill);
+
+    (item.tags || []).forEach((t) => {
+      const p = document.createElement("span");
+      p.className = `tag-pill${t === "Bestseller" || t === "Chef Special" ? " tag-pill--highlight" : ""}`;
+      p.textContent = t;
+      detailBadges.appendChild(p);
+    });
+
+    detailTitle.textContent = item.name;
+    detailDesc.textContent = item.description || "Freshly prepared to order by our kitchen team.";
+    detailPrice.textContent = formatINR(item.price);
+
+    // Reset modifier chips and prefill existing note
+    activeSpice = "Regular";
+    selectedAddons.clear();
+    document.querySelectorAll("#dish-spice-chips [data-spice]").forEach((btn) => {
+      btn.classList.toggle("is-selected", btn.dataset.spice === "Regular");
+    });
+    document.querySelectorAll("#dish-addon-chips [data-addon]").forEach((btn) => {
+      btn.classList.remove("is-selected");
+    });
+
+    const rawNote = existing ? existing.note : "";
+    detailNoteInput.value = rawNote;
+    detailQtyEl.textContent = String(activeDetailQty);
+
+    const available = Boolean(item.is_available) && sessionStatus.status === "active";
+    detailCustomWrap.hidden = !item.is_available;
+    detailFooter.hidden = !item.is_available;
+    detailAddBtn.disabled = !available;
+    updateDetailBtnLabel();
+
+    detailBackdrop.hidden = false;
+    detailCloseBtn.focus();
+  }
+
+  function closeDishDetail() {
+    if (detailBackdrop) detailBackdrop.hidden = true;
+    activeDetailItemId = null;
+  }
+
+  document.querySelectorAll("[data-open-detail]").forEach((el) => {
+    el.addEventListener("click", () => {
+      openDishDetail(Number(el.dataset.openDetail));
+    });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openDishDetail(Number(el.dataset.openDetail));
+      }
+    });
+  });
+
+  if (detailCloseBtn) detailCloseBtn.addEventListener("click", closeDishDetail);
+  if (detailBackdrop) {
+    detailBackdrop.addEventListener("click", (e) => {
+      if (e.target === detailBackdrop) closeDishDetail();
+    });
+  }
+
+  document.querySelectorAll("#dish-spice-chips [data-spice]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeSpice = btn.dataset.spice;
+      document.querySelectorAll("#dish-spice-chips [data-spice]").forEach((b) => {
+        b.classList.toggle("is-selected", b === btn);
+      });
+    });
+  });
+
+  document.querySelectorAll("#dish-addon-chips [data-addon]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const val = btn.dataset.addon;
+      if (selectedAddons.has(val)) {
+        selectedAddons.delete(val);
+        btn.classList.remove("is-selected");
+      } else {
+        selectedAddons.add(val);
+        btn.classList.add("is-selected");
+      }
+    });
+  });
+
+  if (detailDecBtn) {
+    detailDecBtn.addEventListener("click", () => {
+      activeDetailQty = Math.max(1, activeDetailQty - 1);
+      detailQtyEl.textContent = String(activeDetailQty);
+      updateDetailBtnLabel();
+    });
+  }
+  if (detailIncBtn) {
+    detailIncBtn.addEventListener("click", () => {
+      activeDetailQty = Math.min(20, activeDetailQty + 1);
+      detailQtyEl.textContent = String(activeDetailQty);
+      updateDetailBtnLabel();
+    });
+  }
+  if (detailAddBtn) {
+    detailAddBtn.addEventListener("click", () => {
+      if (activeDetailItemId === null) return;
+      const item = itemMap.get(activeDetailItemId);
+      const parts = [];
+      if (activeSpice && activeSpice !== "Regular") parts.push(activeSpice);
+      selectedAddons.forEach((a) => parts.push(a));
+      const freeNote = detailNoteInput.value.trim();
+      if (freeNote) parts.push(freeNote);
+      const composedNote = parts.join(" · ").slice(0, 200);
+      updateCartQty(activeDetailItemId, activeDetailQty, composedNote);
+      closeDishDetail();
+      if (item) showToast(`${item.name} (${activeDetailQty}×) added to order`);
+    });
+  }
+
+  // Profile Drawer toggle
+  if (openProfileBtn && profileBackdrop) {
+    openProfileBtn.addEventListener("click", () => {
+      profileBackdrop.hidden = false;
+      closeProfileBtn?.focus();
+    });
+    closeProfileBtn?.addEventListener("click", () => {
+      profileBackdrop.hidden = true;
+      openProfileBtn.focus();
+    });
+    profileBackdrop.addEventListener("click", (e) => {
+      if (e.target === profileBackdrop) profileBackdrop.hidden = true;
+    });
   }
 
   // Cooking note toggles on menu cards
@@ -364,18 +681,23 @@ document.addEventListener("DOMContentLoaded", () => {
       if (entry) {
         entry.note = input.value.slice(0, 200);
         saveCartToStorage();
+        renderCartSheet();
       } else if (input.value.trim()) {
         cart.set(id, { quantity: 1, note: input.value.slice(0, 200) });
         saveCartToStorage();
         renderCardControls();
         renderStickyCart();
+        renderCartSheet();
       }
     });
   });
 
-  // Category filter pills
+  // Category, Dietary & Live Search Filters
   let activeCategoryId = "all";
   let vegOnly = false;
+  let quickQuery = "";
+  const quickSearchInput = document.getElementById("menu-live-search");
+
   function applyMenuFilters() {
     document.querySelectorAll("[data-category-section]").forEach((sec) => {
       const catId = sec.dataset.categoryId;
@@ -383,7 +705,9 @@ document.addEventListener("DOMContentLoaded", () => {
       let visibleCount = 0;
       sec.querySelectorAll("[data-item-card]").forEach((card) => {
         const foodMatch = !vegOnly || card.dataset.foodType === "veg";
-        const show = catMatch && foodMatch;
+        const hay = card.dataset.search || "";
+        const searchMatch = !quickQuery || hay.includes(quickQuery);
+        const show = catMatch && foodMatch && searchMatch;
         card.hidden = !show;
         if (show) visibleCount += 1;
       });
@@ -395,25 +719,37 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.addEventListener("click", () => {
       activeCategoryId = btn.dataset.filterCat;
       document.querySelectorAll("[data-filter-cat]").forEach((b) => {
-        b.classList.toggle("is-active", b === btn);
+        b.classList.toggle("is-active", b.dataset.filterCat === activeCategoryId);
       });
       applyMenuFilters();
     });
   });
 
-  const vegFilterBtn = document.getElementById("veg-only-btn");
-  if (vegFilterBtn) {
-    vegFilterBtn.addEventListener("click", () => {
-      vegOnly = !vegOnly;
-      vegFilterBtn.classList.toggle("is-active", vegOnly);
-      vegFilterBtn.setAttribute("aria-pressed", String(vegOnly));
+  function toggleVegOnly() {
+    vegOnly = !vegOnly;
+    ["veg-only-btn", "mobile-veg-only-btn"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.toggle("is-active", vegOnly);
+        el.setAttribute("aria-pressed", String(vegOnly));
+      }
+    });
+    applyMenuFilters();
+  }
+
+  document.getElementById("veg-only-btn")?.addEventListener("click", toggleVegOnly);
+  document.getElementById("mobile-veg-only-btn")?.addEventListener("click", toggleVegOnly);
+
+  if (quickSearchInput) {
+    quickSearchInput.addEventListener("input", () => {
+      quickQuery = quickSearchInput.value.trim().toLowerCase();
       applyMenuFilters();
     });
   }
 
-  // Cart bottom sheet open/close
+  // Mobile Cart bottom sheet open/close
   function openCart() {
-    cartErrorEl.hidden = true;
+    if (cartErrorEl) cartErrorEl.hidden = true;
     renderCartSheet();
     cartBackdrop.hidden = false;
     closeCartBtn.focus();
@@ -422,21 +758,26 @@ document.addEventListener("DOMContentLoaded", () => {
     cartBackdrop.hidden = true;
     if (!stickyBar.hidden) openCartBtn.focus();
   }
-  openCartBtn.addEventListener("click", openCart);
-  closeCartBtn.addEventListener("click", closeCart);
-  cartBackdrop.addEventListener("click", (e) => {
+  openCartBtn?.addEventListener("click", openCart);
+  closeCartBtn?.addEventListener("click", closeCart);
+  cartBackdrop?.addEventListener("click", (e) => {
     if (e.target === cartBackdrop) closeCart();
   });
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !cartBackdrop.hidden) closeCart();
+    if (e.key === "Escape") {
+      if (cartBackdrop && !cartBackdrop.hidden) closeCart();
+      if (detailBackdrop && !detailBackdrop.hidden) closeDishDetail();
+      if (profileBackdrop && !profileBackdrop.hidden) profileBackdrop.hidden = true;
+    }
   });
 
-  // Place Order with client_request_id idempotency (BR-11..15, T-03, T-04)
-  placeOrderBtn.addEventListener("click", async () => {
+  // Shared Place Order handler (BR-11..15, T-03, T-04)
+  async function handlePlaceOrder(errEl, btnEl, closeSheetOnSuccess) {
     if (cart.size === 0) return;
-    cartErrorEl.hidden = true;
-    placeOrderBtn.disabled = true;
-    placeOrderBtn.textContent = "Placing order...";
+    if (errEl) errEl.hidden = true;
+    btnEl.disabled = true;
+    btnEl.textContent = "Placing order...";
 
     const items = [];
     cart.forEach((entry, id) => {
@@ -447,11 +788,11 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
 
-    const orderType = !isDineIn
-      ? "takeaway"
-      : parcelCheckbox && parcelCheckbox.checked
-      ? "takeaway"
-      : "dine_in";
+    const isParcel = Boolean(
+      (parcelCheckbox && parcelCheckbox.checked) ||
+        (desktopParcelCheckbox && desktopParcelCheckbox.checked)
+    );
+    const orderType = !isDineIn ? "takeaway" : isParcel ? "takeaway" : "dine_in";
 
     try {
       const resp = await fetchWithTimeout(
@@ -478,10 +819,12 @@ document.addEventListener("DOMContentLoaded", () => {
           (resp.status === 403
             ? "Session refreshed — please reload this page once and tap Place Order again."
             : "Could not place order. Please try again.");
-        cartErrorEl.textContent = msg;
-        cartErrorEl.hidden = false;
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.hidden = false;
+        }
         renderStickyCart();
-        placeOrderBtn.disabled = false;
+        btnEl.disabled = false;
         return;
       }
 
@@ -489,20 +832,31 @@ document.addEventListener("DOMContentLoaded", () => {
       saveCartToStorage();
       resetClientRequestId();
       if (parcelCheckbox) parcelCheckbox.checked = false;
+      if (desktopParcelCheckbox) desktopParcelCheckbox.checked = false;
       document.querySelectorAll("[data-note-input]").forEach((inp) => {
         inp.value = "";
       });
       renderCardControls();
       renderStickyCart();
-      closeCart();
+      renderCartSheet();
+      if (closeSheetOnSuccess) closeCart();
+      setActiveDockTab("orders");
+      showToast("Order placed and sent!");
       await fetchSessionStatus();
     } catch (_err) {
-      cartErrorEl.textContent = "Network error while placing order. Tap Place Order to retry safely.";
-      cartErrorEl.hidden = false;
+      if (errEl) {
+        errEl.textContent = "Network error while placing order. Tap Place Order to retry safely.";
+        errEl.hidden = false;
+      }
       renderStickyCart();
-      placeOrderBtn.disabled = false;
+      btnEl.disabled = false;
     }
-  });
+  }
+
+  placeOrderBtn?.addEventListener("click", () => handlePlaceOrder(cartErrorEl, placeOrderBtn, true));
+  desktopPlaceOrderBtn?.addEventListener("click", () =>
+    handlePlaceOrder(desktopCartErrorEl, desktopPlaceOrderBtn, false)
+  );
 
   // Render live orders timeline safely with textContent
   function renderOrdersStatus(statusObj) {
@@ -513,14 +867,26 @@ document.addEventListener("DOMContentLoaded", () => {
     if (runningTotalEl) {
       runningTotalEl.textContent = formatINR(statusObj.running_subtotal || "0.00");
     }
-    if (pointsPillEl && typeof statusObj.customer_loyalty_points === "number") {
-      pointsPillEl.textContent = `${statusObj.customer_loyalty_points} pts`;
+    if (typeof statusObj.customer_loyalty_points === "number") {
+      const pts = statusObj.customer_loyalty_points;
+      if (pointsPillEl) pointsPillEl.textContent = `${pts} pts`;
+      if (profilePointsValEl) profilePointsValEl.textContent = `${pts} pts`;
+      if (profileLoyaltyBarEl) profileLoyaltyBarEl.style.width = `${Math.min(100, pts)}%`;
+      if (profileLoyaltyHintEl) {
+        profileLoyaltyHintEl.textContent =
+          pts >= 100
+            ? "100+ points unlocked — redeem for ₹50 off before GST on your bill!"
+            : "Earn 1 point per ₹10 paid. Reach 100 points to unlock ₹50 off.";
+      }
     }
     if (statusObj.bill && Number(statusObj.bill.points_redeemed || 0) > 0) {
       redeemChecked = true;
     }
 
-    // Do not wipe inline rating widget while a rating draft is open or focused
+    const orders = statusObj.orders || [];
+    if (dockOrdersCountEl) dockOrdersCountEl.textContent = String(orders.length);
+    if (railOrdersBadgeEl) railOrdersBadgeEl.textContent = String(orders.length);
+
     const activeInsideRate =
       ordersContainer.contains(document.activeElement) &&
       Boolean(document.activeElement && document.activeElement.closest(".rate-inline-box"));
@@ -532,11 +898,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     ordersContainer.textContent = "";
-    const orders = statusObj.orders || [];
     if (orders.length === 0) {
       const empty = document.createElement("p");
       empty.className = "card-subtitle";
-      empty.textContent = "No orders placed yet. Add items above to send your first order.";
+      empty.textContent = "No orders placed yet. Add dishes to send your first order.";
       ordersContainer.appendChild(empty);
       renderBillPanel(statusObj);
       renderSupportPanel(statusObj);
@@ -559,7 +924,7 @@ document.addEventListener("DOMContentLoaded", () => {
       badge.className =
         order.status === "cancelled"
           ? "pill-tag pill-tag--takeaway"
-          : "pill-tag";
+          : "pill-tag tag-pill--highlight";
       badge.textContent = order.status_label;
 
       head.append(title, badge);
@@ -570,7 +935,7 @@ document.addEventListener("DOMContentLoaded", () => {
       order.items.forEach((oi) => {
         const li = document.createElement("li");
         let text = `${oi.quantity}× ${oi.name} · ${formatINR(oi.line_total)}`;
-        if (oi.note) text += ` (Note: ${oi.note})`;
+        if (oi.note) text += ` (${oi.note})`;
         if (oi.is_cancelled) text += " [Cancelled]";
         li.textContent = text;
 
@@ -652,8 +1017,8 @@ document.addEventListener("DOMContentLoaded", () => {
     svg.setAttribute("width", "16");
     svg.setAttribute("height", "16");
     svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("fill", filled ? "#E3A21A" : "none");
-    svg.setAttribute("stroke", filled ? "#E3A21A" : "currentColor");
+    svg.setAttribute("fill", filled ? "#D97706" : "none");
+    svg.setAttribute("stroke", filled ? "#D97706" : "currentColor");
     svg.setAttribute("stroke-width", "2");
     svg.setAttribute("aria-hidden", "true");
     const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
@@ -732,6 +1097,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (ok) {
         openRateItemId = null;
         ratingDrafts.delete(oi.id);
+        showToast("Thanks for rating!");
         await fetchSessionStatus();
       } else {
         submitBtn.disabled = false;
@@ -818,6 +1184,7 @@ document.addEventListener("DOMContentLoaded", () => {
       supportModalSubmit.disabled = false;
       if (out) {
         supportModal.hidden = true;
+        showToast("Request sent to floor team");
         await fetchSessionStatus();
       }
     });
@@ -981,6 +1348,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const out = await postBillingJson("/api/payments/mock-complete/", { succeed }, mockPayErr);
       if (out) {
         mockPayModal.hidden = true;
+        showToast("Payment settled!");
         await fetchSessionStatus();
       } else {
         mockSucceedBtn.disabled = false;
@@ -1034,6 +1402,7 @@ document.addEventListener("DOMContentLoaded", () => {
             errEl
           );
           if (verified) {
+            showToast("Payment confirmed!");
             await fetchSessionStatus();
           } else {
             payBtn.disabled = false;
@@ -1044,7 +1413,7 @@ document.addEventListener("DOMContentLoaded", () => {
             payBtn.disabled = false;
           },
         },
-        theme: { color: "#1F6F4A" },
+        theme: { color: "#C84B31" },
       };
       const rzp = new window.Razorpay(options);
       rzp.on("payment.failed", (resp) => {
@@ -1309,6 +1678,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (data.data.status === "paid" || data.data.status === "closed") {
         cart.clear();
         saveCartToStorage();
+        renderCartSheet();
       }
     } catch (_e) {
       pollFailures += 1;
@@ -1401,18 +1771,20 @@ document.addEventListener("DOMContentLoaded", () => {
         const row = document.createElement("div");
         row.className = "ai-result-card";
 
-        if (it.image_url) {
-          const thumb = document.createElement("img");
-          thumb.src = it.image_url;
-          thumb.alt = it.name;
-          thumb.width = 48;
-          thumb.height = 48;
-          thumb.className = "ai-result-thumb";
-          row.appendChild(thumb);
-        }
+        const thumb = document.createElement("img");
+        thumb.src = it.image_url || "/static/img/dish-placeholder.svg";
+        thumb.alt = it.name;
+        thumb.width = 52;
+        thumb.height = 52;
+        thumb.className = "ai-result-thumb";
+        thumb.onerror = () => {
+          thumb.src = "/static/img/dish-placeholder.svg";
+        };
+        row.appendChild(thumb);
 
         const info = document.createElement("div");
         info.className = "ai-result-info";
+        info.style.cursor = "pointer";
         const nm = document.createElement("strong");
         nm.textContent = `${it.name} · ${formatINR(it.price)}`;
         info.appendChild(nm);
@@ -1422,6 +1794,7 @@ document.addEventListener("DOMContentLoaded", () => {
           desc.textContent = it.description;
           info.appendChild(desc);
         }
+        info.addEventListener("click", () => openDishDetail(it.id));
 
         const add = document.createElement("button");
         add.type = "button";
@@ -1435,6 +1808,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const cur = cart.get(it.id);
           updateCartQty(it.id, (cur ? cur.quantity : 0) + 1);
           syncAddLabel();
+          showToast(`${it.name} added to cart`);
         });
 
         row.append(info, add);
@@ -1513,5 +1887,6 @@ document.addEventListener("DOMContentLoaded", () => {
   applyPendingReorderCart();
   renderCardControls();
   renderOrdersStatus(sessionStatus);
+  renderCartSheet();
   scheduleNextPoll();
 });

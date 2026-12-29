@@ -60,8 +60,8 @@ document.addEventListener("DOMContentLoaded", () => {
     svg.setAttribute("width", "16");
     svg.setAttribute("height", "16");
     svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("fill", filled ? "#E3A21A" : "none");
-    svg.setAttribute("stroke", filled ? "#E3A21A" : "currentColor");
+    svg.setAttribute("fill", filled ? "#D97706" : "none");
+    svg.setAttribute("stroke", filled ? "#D97706" : "currentColor");
     svg.setAttribute("stroke-width", "2");
     svg.setAttribute("aria-hidden", "true");
     const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");

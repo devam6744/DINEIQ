@@ -1,30 +1,45 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Order History — DineIQ{% endblock %}
+{% block title %}Order History &amp; Profile — DineIQ{% endblock %}
+{% block brand_sub %}Guest Profile &amp; Visits{% endblock %}
 
 {% block topbar_badge %}
 <div class="topbar-controls">
-  <span class="pill-tag">{{ customer.loyalty_points }} pts</span>
-  <a href="/menu/" class="context-badge" style="text-decoration:none;">Menu</a>
+  <span class="context-badge context-badge--gold">{{ customer.loyalty_points }} pts</span>
+  <a href="/menu/" class="context-badge context-badge--ember">Back to Menu</a>
 </div>
 {% endblock %}
 
-{% block main_class %}menu-page-main{% endblock %}
+{% block main_class %}history-workspace{% endblock %}
 
-{% block content %}
+{% block full_shell %}
 <div id="orders-history-app" data-has-open-session="{% if has_open_session %}true{% else %}false{% endif %}">
-  <div class="section-header" style="margin-top:4px;">
-    <h1 class="card-title">Order History &amp; Invoices</h1>
-    <span class="field-helper">{{ history|length }} visit{{ history|length|pluralize }}</span>
+  <div class="dash-filter-bar">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <span class="profile-avatar-dot" style="width:48px;height:48px;font-size:1.25rem;" aria-hidden="true">{{ customer.name|default:"G"|slice:":1"|upper }}</span>
+      <div>
+        <h1 class="card-title" style="margin-bottom:2px;">{{ customer.name|default:"Guest" }} · Order History</h1>
+        <p class="field-helper tabular-nums">
+          Mobile ••••{{ customer.phone_number|slice:"-4:" }} · {{ customer.loyalty_points }} loyalty pts · {{ history|length }} visit{{ history|length|pluralize }}
+        </p>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a href="/menu/" class="btn btn-primary" style="width:auto;">Open Menu</a>
+      <form method="post" action="/logout/">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary" style="width:auto;">Sign Out</button>
+      </form>
+    </div>
   </div>
 
   <div id="history-alert" class="alert alert-error" role="alert" hidden></div>
 
   {% if not history %}
-  <div class="auth-card">
+  <div class="auth-card" style="max-width:none;text-align:center;padding:40px 24px;">
     <h2 class="card-title">No visits yet</h2>
     <p class="card-subtitle">Scan a table QR code or start a Takeaway order to see your visits and invoices here.</p>
-    <a href="/takeaway/" class="btn btn-primary" style="margin-top:12px;">Start Takeaway Order</a>
+    <a href="/takeaway/" class="btn btn-primary" style="width:auto;margin-top:8px;">Start Takeaway Order</a>
   </div>
   {% else %}
   <div class="history-list">
