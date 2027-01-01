@@ -511,7 +511,7 @@ def dashboard_operations_view(request):
     )
     bills = list(
         Bill.objects.select_related("session__table", "session__customer")
-        .order_by("-created_at")[:25]
+        .order_by("-generated_at")[:25]
     )
     customers = list(Customer.objects.order_by("-id")[:30])
     feedbacks = list(

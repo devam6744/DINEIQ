@@ -5,38 +5,23 @@
 
 {% block topbar_badge %}
 <div class="topbar-controls">
-  {% if session.table %}
-  <span class="context-badge context-badge--ember">Table {{ session.table.table_number }} · Dine-In</span>
-  {% else %}
-  <span class="context-badge context-badge--gold">Takeaway</span>
-  {% endif %}
-
   <div class="lang-switch" role="group" aria-label="Menu language">
     <a href="/menu/?lang=en" class="{% if lang == 'en' %}is-active{% endif %}">EN</a>
     <a href="/menu/?lang=hi" class="{% if lang == 'hi' %}is-active{% endif %}">हिं</a>
   </div>
 
-  <button type="button" id="topbar-cart-btn" class="cart-icon-btn" aria-label="Open Cart and Live Orders">
+  <button type="button" id="topbar-cart-btn" class="cart-icon-btn" aria-label="Open Cart">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
       <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
       <line x1="3" y1="6" x2="21" y2="6"/>
       <path d="M16 10a4 4 0 0 1-8 0"/>
     </svg>
-    <span data-i18n="cart">Cart</span>
     <span id="topbar-cart-count" class="cart-count-pill tabular-nums">0</span>
   </button>
 
-  <button type="button" id="topbar-orders-btn" class="context-badge" aria-label="View Live Orders & Bill">
-    <span data-i18n="orders_bill">Orders &amp; Bill</span>
-    <span id="topbar-orders-count" class="pill-tag" style="background:rgba(255,255,255,0.16);color:#FFF;">0</span>
-  </button>
-
-  <a href="/orders/history/" class="context-badge" data-i18n="history">History</a>
-
-  <button type="button" id="open-profile-btn" class="profile-trigger-btn" aria-label="Open Profile and Loyalty">
-    <span class="profile-avatar-dot" aria-hidden="true">{{ customer.name|default:"G"|slice:":1"|upper }}</span>
-    <span>{{ customer.name|default:"Guest"|truncatechars:14 }}</span>
-    <span id="customer-points-pill" class="pill-tag" style="background:rgba(245,158,11,0.22);color:#FDE68A;">{{ customer.loyalty_points }} pts</span>
+  <button type="button" id="open-profile-btn" class="profile-trigger-btn" aria-label="Manage Account and Profile">
+    <span id="topbar-profile-avatar" class="profile-avatar-dot" aria-hidden="true">{{ customer.name|default:"G"|slice:":1"|upper }}</span>
+    <span id="topbar-profile-name">{{ customer.name|default:"Account"|truncatechars:12 }}</span>
   </button>
 </div>
 {% endblock %}
@@ -388,13 +373,23 @@
   <div class="profile-drawer">
     <div class="sheet-head">
       <div style="display:flex;align-items:center;gap:12px;">
-        <span class="profile-avatar-dot" style="width:44px;height:44px;font-size:1.1rem;" aria-hidden="true">{{ customer.name|default:"G"|slice:":1"|upper }}</span>
+        <span id="drawer-profile-avatar" class="profile-avatar-dot" style="width:44px;height:44px;font-size:1.1rem;" aria-hidden="true">{{ customer.name|default:"G"|slice:":1"|upper }}</span>
         <div>
           <h2 id="profile-drawer-title" class="section-title">{{ customer.name|default:"Guest" }}</h2>
-          <span class="field-helper tabular-nums">Mobile ••••{{ customer.phone_number|slice:"-4:" }}</span>
+          <span class="field-helper tabular-nums">Verified Mobile ••••{{ customer.phone_number|slice:"-4:" }}</span>
         </div>
       </div>
       <button type="button" id="close-profile-btn" class="sheet-close-btn" aria-label="Close profile">✕</button>
+    </div>
+
+    <div class="order-card">
+      <strong style="display:block;margin-bottom:8px;" data-i18n="manage_account">Manage Account &amp; Profile</strong>
+      <form id="profile-update-form" style="display:flex;gap:8px;align-items:center;">
+        <label class="skip-link" for="profile-name-input">Display Name</label>
+        <input id="profile-name-input" type="text" maxlength="80" class="field-input" value="{{ customer.name }}" placeholder="Your display name" required>
+        <button type="submit" id="profile-save-btn" class="btn btn-primary" style="width:auto;min-height:42px;padding:0 16px;">Save</button>
+      </form>
+      <div id="profile-update-msg" class="field-helper" style="margin-top:6px;" hidden></div>
     </div>
 
     <div class="loyalty-wallet-card">
@@ -428,6 +423,7 @@
     </div>
 
     <div class="secondary-actions" style="margin-top:0;">
+      <button type="button" id="profile-open-orders-btn" class="btn btn-primary" data-i18n="orders_bill">Live Orders &amp; Bill</button>
       <a href="/orders/history/" class="btn btn-secondary">Order History &amp; PDF Invoices</a>
       <a href="/menu/?lang={% if lang == 'en' %}hi{% else %}en{% endif %}" class="btn btn-secondary">
         Switch Menu to {% if lang == 'en' %}हिन्दी{% else %}English{% endif %}

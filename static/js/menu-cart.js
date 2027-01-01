@@ -872,6 +872,72 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  if (openCartBtn) {
+    openCartBtn.addEventListener("click", () => {
+      openDockDrawer("cart");
+    });
+  }
+  const profileOpenOrdersBtn = document.getElementById("profile-open-orders-btn");
+  if (profileOpenOrdersBtn) {
+    profileOpenOrdersBtn.addEventListener("click", () => {
+      if (profileBackdrop) profileBackdrop.hidden = true;
+      openDockDrawer("orders");
+    });
+  }
+  const profileUpdateForm = document.getElementById("profile-update-form");
+  const profileNameInput = document.getElementById("profile-name-input");
+  const profileSaveBtn = document.getElementById("profile-save-btn");
+  const profileUpdateMsg = document.getElementById("profile-update-msg");
+  if (profileUpdateForm && profileNameInput) {
+    profileUpdateForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nextName = profileNameInput.value.trim();
+      if (!nextName) return;
+      if (profileSaveBtn) profileSaveBtn.disabled = true;
+      if (profileUpdateMsg) profileUpdateMsg.hidden = true;
+      try {
+        const res = await fetch("/api/profile/update/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({ name: nextName }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          if (profileUpdateMsg) {
+            profileUpdateMsg.textContent = data?.error?.message || "Could not update profile.";
+            profileUpdateMsg.style.color = "#B91C1C";
+            profileUpdateMsg.hidden = false;
+          }
+          return;
+        }
+        const newName = data.data.name;
+        const newInitial = data.data.initial;
+        const titleEl = document.getElementById("profile-drawer-title");
+        const navNameEl = document.getElementById("topbar-profile-name");
+        const navAvatarEl = document.getElementById("topbar-profile-avatar");
+        const drawerAvatarEl = document.getElementById("drawer-profile-avatar");
+        if (titleEl) titleEl.textContent = newName;
+        if (navNameEl) navNameEl.textContent = newName.length > 12 ? newName.slice(0, 11) + "…" : newName;
+        if (navAvatarEl) navAvatarEl.textContent = newInitial;
+        if (drawerAvatarEl) drawerAvatarEl.textContent = newInitial;
+        if (profileUpdateMsg) {
+          profileUpdateMsg.textContent = lang === "hi" ? "प्रोफ़ाइल अपडेट हो गई!" : "Profile updated!";
+          profileUpdateMsg.style.color = "#15803D";
+          profileUpdateMsg.hidden = false;
+        }
+        showToast(lang === "hi" ? "प्रोफ़ाइल सेव हो गई" : "Profile saved");
+      } catch (_err) {
+        if (profileUpdateMsg) {
+          profileUpdateMsg.textContent = "Network error. Try again.";
+          profileUpdateMsg.style.color = "#B91C1C";
+          profileUpdateMsg.hidden = false;
+        }
+      } finally {
+        if (profileSaveBtn) profileSaveBtn.disabled = false;
+      }
+    });
+  }
+
   // Profile Drawer toggle
   if (openProfileBtn && profileBackdrop) {
     openProfileBtn.addEventListener("click", () => {
@@ -982,7 +1048,6 @@ document.addEventListener("DOMContentLoaded", () => {
     cartBackdrop.hidden = true;
     if (!stickyBar.hidden) openCartBtn.focus();
   }
-  openCartBtn?.addEventListener("click", openCart);
   closeCartBtn?.addEventListener("click", closeCart);
   cartBackdrop?.addEventListener("click", (e) => {
     if (e.target === cartBackdrop) closeCart();

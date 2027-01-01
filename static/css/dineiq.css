@@ -3141,21 +3141,28 @@ a:hover {
   .menu-center-stage {
     padding: 16px 16px 20px;
   }
-  .menu-right-dock {
-    position: static;
-    height: auto;
-    border-left: none;
-    border-top: 1px solid var(--border);
-    padding-bottom: 86px;
+  .menu-right-drawer.menu-right-dock {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: auto !important;
+    height: 100dvh !important;
+    border-left: 1px solid var(--border);
+    border-top: none;
+    padding-bottom: 24px;
   }
-  .dock-tabs {
-    display: none;
+  .menu-right-drawer .dock-tabs {
+    display: flex !important;
   }
-  #dock-cart-pane {
+  .menu-right-drawer #dock-cart-pane[hidden],
+  .menu-right-drawer #dock-orders-pane[hidden] {
     display: none !important;
   }
-  #dock-orders-pane {
+  .menu-right-drawer #dock-cart-pane:not([hidden]),
+  .menu-right-drawer #dock-orders-pane:not([hidden]) {
     display: flex !important;
+    flex-direction: column;
   }
   .sticky-cart-bar {
     position: fixed;
@@ -3388,27 +3395,39 @@ a:hover {
   font-weight: 800;
 }
 
+html, body {
+  overflow-x: hidden;
+}
+
+[hidden] {
+  display: none !important;
+}
+
 .dock-drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 115;
   background: rgba(28, 25, 23, 0.52);
   backdrop-filter: blur(3px);
 }
 
 .menu-right-drawer {
   position: fixed !important;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: auto !important;
   width: min(440px, 100vw);
-  max-height: 100dvh;
-  z-index: 65;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  z-index: 120 !important;
   background: var(--surface);
   border-left: 1px solid var(--border);
   box-shadow: -12px 0 36px rgba(28, 25, 23, 0.22);
   transform: translateX(100%);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
   display: flex;
   flex-direction: column;
   padding: 16px;
@@ -3417,6 +3436,8 @@ a:hover {
 
 .menu-right-drawer.is-open {
   transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .dock-drawer-head {

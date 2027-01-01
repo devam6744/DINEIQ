@@ -276,3 +276,35 @@ def dev_quick_staff_login_view(request):
     login_staff(request, staff_user)
     raw_next = request.POST.get("next") or ""
     return redirect(safe_next_url(request, raw_next, get_staff_home_url(staff_user)))
+
+
+@require_http_methods(["POST"])
+def api_customer_profile_update_view(request):
+    import json
+
+    from accounts.decorators import get_authenticated_customer
+    from accounts.responses import json_error, json_ok
+
+    customer = get_authenticated_customer(request)
+    if customer is None:
+        return json_error("AUTH_REQUIRED", "Please sign in first.", status=401)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except (ValueError, UnicodeDecodeError):
+        return json_error("INVALID_JSON", "Invalid JSON payload.", status=400)
+
+    clean_name = str(payload.get("name") or "").strip()[:80]
+    if not clean_name:
+        return json_error("INVALID_NAME", "Please enter your display name.", status=400)
+
+    customer.name = clean_name
+    customer.save(update_fields=["name"])
+    return json_ok(
+        {
+            "name": customer.name,
+            "initial": customer.name[:1].upper(),
+            "phone_last4": customer.phone_number[-4:],
+            "loyalty_points": customer.loyalty_points,
+        }
+    )
