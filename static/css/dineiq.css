@@ -403,8 +403,10 @@ a:hover {
 .main-centered {
   flex: 1;
   width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 16px 40px;
   min-height: calc(100dvh - 110px);
 }
 
@@ -3276,5 +3278,386 @@ a:hover {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* ==========================================================================
+   V2 Enhancements: Swiggy Top Bar, Right Cart Drawer, AI Mascot, Reviews, Motion
+   ========================================================================== */
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes modalSpring {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes aiFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes aiBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.15); }
+}
+
+.menu-workspace--single {
+  display: block;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 18px 20px 96px;
+}
+
+.swiggy-top-bar {
+  position: sticky;
+  top: 64px;
+  z-index: 25;
+  background: rgba(250, 248, 245, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.swiggy-cat-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 8px;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.swiggy-cat-bar .filter-chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  transition: transform 0.16s var(--ease-spring), background-color 0.18s ease, color 0.18s ease;
+}
+
+.swiggy-cat-bar .filter-chip:hover {
+  transform: translateY(-1px);
+}
+
+.swiggy-veg-btn {
+  flex: 0 0 auto;
+  width: auto !important;
+  gap: 8px;
+  padding: 8px 14px !important;
+}
+
+.cart-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: #C84B31;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: transform 0.18s var(--ease-spring), background-color 0.18s ease;
+}
+.cart-icon-btn:hover {
+  transform: translateY(-1px);
+  background: #B03E26;
+}
+
+.cart-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #1C1917;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.dock-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(28, 25, 23, 0.52);
+  backdrop-filter: blur(3px);
+}
+
+.menu-right-drawer {
+  position: fixed !important;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(440px, 100vw);
+  max-height: 100dvh;
+  z-index: 65;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: -12px 0 36px rgba(28, 25, 23, 0.22);
+  transform: translateX(100%);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.menu-right-drawer.is-open {
+  transform: translateX(0);
+}
+
+.dock-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.dish-card {
+  animation: fadeSlideUp 0.28s ease both;
+  transition: transform 0.2s var(--ease-spring), box-shadow 0.2s ease;
+}
+
+.dish-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+.dineiq-modal {
+  animation: modalSpring 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dish-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dish-rating-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: #FEF3C7;
+  color: #92400E;
+  font-size: 0.76rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.dish-rating-count {
+  font-weight: 500;
+  color: #B45309;
+}
+
+.paid-addons-list {
+  display: grid;
+  gap: 8px;
+}
+
+.paid-addon-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.paid-addon-row input {
+  width: 17px;
+  height: 17px;
+  accent-color: #C84B31;
+}
+
+.paid-addon-row span {
+  flex: 1;
+}
+
+.dish-reviews-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.dish-reviews-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.dish-reviews-list {
+  display: grid;
+  gap: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.dish-review-item {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.dish-review-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+}
+
+.dish-review-comment {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+/* Floating Animated AI Mascot Button & Modal */
+.ai-fab-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px 10px;
+  border-radius: 999px;
+  border: 2px solid #FDE68A;
+  background: linear-gradient(135deg, #1C1917 0%, #292524 65%, #C84B31 100%);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 0.9rem;
+  box-shadow: 0 12px 28px rgba(28, 25, 23, 0.34);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-spring), box-shadow 0.2s ease;
+}
+
+.ai-fab-btn:hover {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 16px 34px rgba(200, 75, 49, 0.36);
+}
+
+.ai-mascot-wrap {
+  display: inline-flex;
+  animation: aiFloat 2.8s ease-in-out infinite;
+}
+
+.ai-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aiBlink 4s infinite;
+}
+
+.ai-modal {
+  max-width: 620px;
+  width: min(620px, 95vw);
+  overflow: hidden;
+  padding: 0;
+}
+
+.ai-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #1C1917 0%, #292524 100%);
+  color: #FFFFFF;
+}
+
+.ai-mascot-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(200, 75, 49, 0.9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ai-modal-body {
+  padding: 18px 20px 22px;
+  max-height: 75dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ai-answer-bubble {
+  background: linear-gradient(180deg, #FFFBEB 0%, #FAF8F5 100%);
+  border: 1px solid #FDE68A;
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.ai-answer-tag {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #B45309;
+}
+
+.ai-summary-text {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.ai-suggestion-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.ai-result-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+}
+
+@media (max-width: 760px) {
+  .menu-workspace--single {
+    padding: 12px 12px 104px;
+  }
+  .swiggy-top-bar {
+    top: 56px;
+    padding: 10px;
+  }
+  .ai-fab-btn {
+    bottom: 78px;
+    right: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dish-card, .dineiq-modal, .ai-mascot-wrap, .ai-eye {
+    animation: none !important;
+    transition: none !important;
   }
 }

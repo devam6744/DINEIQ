@@ -109,6 +109,8 @@ class OrderItem(models.Model):
     )
     quantity = models.PositiveSmallIntegerField()
     price_at_order = models.DecimalField(max_digits=8, decimal_places=2)
+    addon_total = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal("0.00"))
+    addons_snapshot = models.JSONField(default=list, blank=True)
     note = models.CharField(max_length=200, blank=True, default="")
     is_cancelled = models.BooleanField(default=False)
     cancel_reason = models.CharField(max_length=255, blank=True, default="")

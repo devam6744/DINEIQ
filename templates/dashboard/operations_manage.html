@@ -1,0 +1,138 @@
+{% extends "dashboard/_base.html" %}
+{% block title %}Operations &amp; Data — DineIQ Admin{% endblock %}
+{% block page_heading %}Operations &amp; Data Control{% endblock %}
+{% block page_sub %}Manage live orders, sessions, bills, customer loyalty points, and guest reviews from one console{% endblock %}
+
+{% block content %}
+{% if success_message %}
+<div class="alert alert-success" role="status">{{ success_message }}</div>
+{% endif %}
+{% if error_message %}
+<div class="alert alert-error" role="alert">{{ error_message }}</div>
+{% endif %}
+
+<section class="dash-grid-2">
+  <article class="dash-panel">
+    <h2 class="section-title">Recent Orders ({{ orders|length }})</h2>
+    <div class="dash-list" style="max-height:360px;overflow-y:auto;">
+      {% for ord in orders %}
+      <div class="dash-row-item" style="align-items:center;gap:10px;">
+        <div>
+          <strong>Order #{{ ord.id }}</strong> · {{ ord.get_status_display }}
+          <div class="field-helper">
+            {% if ord.session.table %}Table {{ ord.session.table.table_number }}{% else %}Takeaway{% endif %}
+            · {{ ord.placed_by.name|default:ord.placed_by.phone_number }}
+          </div>
+        </div>
+        {% if ord.status != 'served' and ord.status != 'cancelled' %}
+        <form method="post" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="cancel_order">
+          <input type="hidden" name="order_id" value="{{ ord.id }}">
+          <button type="submit" class="kds-tool-btn dash-btn-warn">Cancel</button>
+        </form>
+        {% endif %}
+      </div>
+      {% empty %}
+      <p class="field-helper">No orders yet.</p>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="dash-panel">
+    <h2 class="section-title">Table &amp; Takeaway Sessions ({{ sessions|length }})</h2>
+    <div class="dash-list" style="max-height:360px;overflow-y:auto;">
+      {% for sess in sessions %}
+      <div class="dash-row-item" style="align-items:center;gap:10px;">
+        <div>
+          <strong>#{{ sess.id }} · {% if sess.table %}Table {{ sess.table.table_number }}{% else %}Takeaway{% endif %}</strong>
+          <div class="field-helper">{{ sess.customer.name|default:sess.customer.phone_number }} · {{ sess.get_status_display }}</div>
+        </div>
+        {% if sess.status == 'active' or sess.status == 'bill_requested' %}
+        <form method="post" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="force_close_session">
+          <input type="hidden" name="session_id" value="{{ sess.id }}">
+          <button type="submit" class="kds-tool-btn dash-btn-warn">Force Close</button>
+        </form>
+        {% endif %}
+      </div>
+      {% empty %}
+      <p class="field-helper">No sessions found.</p>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="dash-panel">
+    <h2 class="section-title">Bills &amp; Settlements ({{ bills|length }})</h2>
+    <div class="dash-list" style="max-height:360px;overflow-y:auto;">
+      {% for bill in bills %}
+      <div class="dash-row-item" style="align-items:center;gap:10px;">
+        <div>
+          <strong>{{ bill.invoice_number }}</strong> · ₹{{ bill.total_amount }}
+          <div class="field-helper">{{ bill.get_payment_status_display }} {% if bill.payment_method %}({{ bill.payment_method }}){% endif %}</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <a href="/bills/{{ bill.id }}/pdf/?staff=1" class="btn btn-secondary" style="width:auto;min-height:34px;padding:4px 10px;">PDF</a>
+          {% if bill.payment_status == 'pending' %}
+          <form method="post" style="margin:0;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="mark_cash_paid">
+            <input type="hidden" name="bill_id" value="{{ bill.id }}">
+            <button type="submit" class="btn btn-primary" style="width:auto;min-height:34px;padding:4px 10px;">Cash Paid</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% empty %}
+      <p class="field-helper">No bills generated yet.</p>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="dash-panel">
+    <h2 class="section-title">Customers &amp; Loyalty ({{ customers|length }})</h2>
+    <div class="dash-list" style="max-height:360px;overflow-y:auto;">
+      {% for cust in customers %}
+      <div class="dash-row-item" style="align-items:center;gap:10px;">
+        <div>
+          <strong>{{ cust.name|default:"Guest" }}</strong> · {{ cust.loyalty_points }} pts
+          <div class="field-helper tabular-nums">••••{{ cust.phone_number|slice:"-4:" }}</div>
+        </div>
+        <form method="post" style="display:flex;gap:6px;margin:0;align-items:center;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="adjust_points">
+          <input type="hidden" name="customer_id" value="{{ cust.id }}">
+          <input type="number" name="delta" class="field-input" style="width:82px;min-height:34px;padding:4px 8px;" placeholder="+50" required>
+          <button type="submit" class="btn btn-secondary" style="width:auto;min-height:34px;padding:4px 10px;">Apply</button>
+        </form>
+      </div>
+      {% empty %}
+      <p class="field-helper">No customers yet.</p>
+      {% endfor %}
+    </div>
+  </article>
+</section>
+
+<article class="dash-panel" style="margin-top:16px;">
+  <h2 class="section-title">Guest Ratings &amp; Reviews ({{ feedbacks|length }})</h2>
+  <div class="dash-list" style="max-height:300px;overflow-y:auto;">
+    {% for fb in feedbacks %}
+    <div class="dash-row-item" style="align-items:center;gap:10px;">
+      <div>
+        <strong>★ {{ fb.rating }}/5</strong> · {{ fb.order_item.order.placed_by.name|default:"Guest" }}
+        <div class="field-helper">{{ fb.comment|default:"(No comment)" }} · {{ fb.created_at|date:"d M Y" }}</div>
+      </div>
+      <form method="post" style="margin:0;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete_feedback">
+        <input type="hidden" name="feedback_id" value="{{ fb.id }}">
+        <button type="submit" class="note-toggle-btn" style="color:#B91C1C;">Delete</button>
+      </form>
+    </div>
+    {% empty %}
+    <p class="field-helper">No reviews submitted yet.</p>
+    {% endfor %}
+  </div>
+</article>
+{% endblock %}

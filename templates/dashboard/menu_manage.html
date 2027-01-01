@@ -142,6 +142,54 @@
         <button type="submit" class="btn btn-secondary" style="width:auto;padding:0 16px;">Add Tag</button>
       </form>
     </article>
+
+    <article class="dash-panel">
+      <h2 class="section-title">Paid Dish Add-Ons</h2>
+      <form method="post" class="dash-form-stack">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_addon">
+        <div class="dash-form-row2">
+          <div>
+            <label class="field-label" for="addon-dish">Dish</label>
+            <select id="addon-dish" name="menu_item_id" class="field-input" required>
+              {% for item in items %}
+              <option value="{{ item.id }}">{{ item.en_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="addon-price">Extra Price (₹)</label>
+            <input id="addon-price" name="price" type="number" step="0.01" min="0" class="field-input" placeholder="40.00" required>
+          </div>
+        </div>
+        <div class="dash-form-row2">
+          <div>
+            <label class="field-label" for="addon-name">Add-On Name (EN)</label>
+            <input id="addon-name" name="name" type="text" maxlength="80" class="field-input" placeholder="Extra Cheese" required>
+          </div>
+          <div>
+            <label class="field-label" for="addon-name-hi">Add-On Name (HI)</label>
+            <input id="addon-name-hi" name="name_hi" type="text" maxlength="80" class="field-input" placeholder="एक्स्ट्रा चीज़">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-secondary" style="width:auto;padding:0 16px;">Add Paid Add-On</button>
+      </form>
+      {% if addons %}
+      <div class="dash-list" style="margin-top:12px;max-height:180px;overflow-y:auto;">
+        {% for addon in addons %}
+        <div class="dash-row-item">
+          <span>{{ addon.name }} (+₹{{ addon.price }}) <small class="field-helper">· #{{ addon.menu_item_id }}</small></span>
+          <form method="post" style="margin:0;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_addon">
+            <input type="hidden" name="addon_id" value="{{ addon.id }}">
+            <button type="submit" class="note-toggle-btn" style="color:#B91C1C;">Remove</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </article>
   </div>
 
   <article class="dash-panel">

@@ -37,46 +37,6 @@
 
     <main id="main-content" class="{% block main_class %}main-centered{% endblock %}">
       {% block full_shell %}
-      <section class="auth-showcase" aria-label="DineIQ Experience">
-        <div class="auth-showcase-inner">
-          <span class="showcase-kicker">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/>
-            </svg>
-            <span>{% block showcase_kicker %}Smart Table &amp; Counter Ordering{% endblock %}</span>
-          </span>
-          <h2 class="showcase-headline">{% block showcase_title %}Effortless dining from QR scan to settled bill.{% endblock %}</h2>
-          <p class="showcase-sub">{% block showcase_sub %}Browse bilingual dishes with AI search, customize your plate with cooking notes, track kitchen prep live, and earn loyalty points on every visit.{% endblock %}</p>
-
-          <div class="showcase-pillars">
-            <div class="showcase-pillar">
-              <strong>Live Kitchen Sync</strong>
-              <span>Real-time order stages from accept to ready</span>
-            </div>
-            <div class="showcase-pillar">
-              <strong>AI Dish Finder</strong>
-              <span>Instant dish picks by mood, spice, or budget</span>
-            </div>
-            <div class="showcase-pillar">
-              <strong>Instant GST Billing</strong>
-              <span>Cash or online pay with PDF tax invoice</span>
-            </div>
-            <div class="showcase-pillar">
-              <strong>Loyalty Wallet</strong>
-              <span>Earn points automatically on every paid bill</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="showcase-footer-strip">
-          <span>Compulsory OTP Check-In</span>
-          <span>·</span>
-          <span>Dine-In &amp; Takeaway</span>
-          <span>·</span>
-          <span>English &amp; हिन्दी Menu</span>
-        </div>
-      </section>
-
       <div class="auth-stage">
         {% block content %}{% endblock %}
       </div>

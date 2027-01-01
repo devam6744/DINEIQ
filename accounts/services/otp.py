@@ -85,7 +85,7 @@ def _hash_otp(phone: str, code: str, salt: str) -> str:
     return hmac.new(secret, payload, hashlib.sha256).hexdigest()
 
 
-def _deliver_otp(phone: str, code: str) -> None:
+def _deliver_otp(phone: str, code: str, recipient_email: str = "") -> None:
     mode = getattr(settings, "OTP_MODE", "console").lower()
     if mode == "console":
         print(f"[DineIQ OTP] Phone: {mask_phone(phone)} | Code: {code} (valid 5 min)")
@@ -93,7 +93,26 @@ def _deliver_otp(phone: str, code: str) -> None:
     if mode == "demo" and settings.DEBUG:
         print(f"[DineIQ OTP DEMO] Phone: {mask_phone(phone)} | Code: {code} (valid 5 min)")
         return
-    # Future SMS gateway adapter goes here without changing callers.
+    if mode == "smtp":
+        host_user = (getattr(settings, "EMAIL_HOST_USER", "") or "").strip()
+        target_email = (recipient_email or host_user).strip()
+        if not host_user or not target_email:
+            logger.warning("OTP_MODE=smtp configured without EMAIL_HOST_USER/recipient.")
+            raise OtpError(
+                "OTP_DELIVERY_UNAVAILABLE",
+                "SMTP OTP is in standby and not yet configured.",
+                status=503,
+            )
+        from django.core.mail import send_mail
+
+        send_mail(
+            subject="Your DineIQ Verification Code",
+            message=f"Your DineIQ OTP for {mask_phone(phone)} is: {code} (valid for 5 minutes).",
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", host_user),
+            recipient_list=[target_email],
+            fail_silently=False,
+        )
+        return
     logger.warning("Unsupported OTP_MODE=%s configured; OTP not dispatched.", mode)
     raise OtpError(
         "OTP_DELIVERY_UNAVAILABLE",

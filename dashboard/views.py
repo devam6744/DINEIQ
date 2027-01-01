@@ -5,17 +5,22 @@ from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
 from accounts.decorators import staff_role_required
-from accounts.models import StaffUser
+from accounts.models import Customer, StaffUser
 from accounts.responses import json_error, json_ok
 from complaints.models import Complaint, ComplaintCategory
 from dashboard.admin_crud import (
     AdminCrudError,
+    admin_adjust_customer_points,
+    admin_cancel_order,
+    admin_delete_feedback,
     create_category,
     create_complaint_category,
+    create_menu_addon,
     create_menu_item,
     create_staff_account,
     create_table_with_qr,
     create_tag,
+    delete_menu_addon,
     reset_staff_password,
     toggle_menu_item_availability,
     toggle_staff_active,
@@ -27,10 +32,13 @@ from dashboard.services import (
     get_day_end_report,
     refresh_bestsellers,
 )
-from menu.models import Category, MenuItem, Tag
+from menu.models import Category, MenuAddOn, MenuItem, Tag
+from orders.models import Bill, Feedback, Order
+from orders.services.payments import PaymentError, mark_cash_bill_paid
 from orders.services.waiter import WaiterError, acknowledge_complaint, resolve_complaint
 from tables.models import Table, TableSession
 from tables.qr import generate_all_qr_codes, generate_table_qr, generate_takeaway_qr
+from tables.services.sessions import SessionError, force_close_session
 
 
 @staff_role_required(StaffUser.Role.ADMIN)
@@ -227,6 +235,23 @@ def dashboard_menu_view(request):
                 toggled = toggle_menu_item_availability(int(raw_id))
                 state_label = "available" if toggled.is_available else "out of stock"
                 success_message = f"Marked item #{toggled.pk} as {state_label}."
+            elif action == "create_addon":
+                raw_id = (request.POST.get("menu_item_id") or "").strip()
+                if not raw_id.isdigit():
+                    raise AdminCrudError("NOT_FOUND", "Select a valid dish.", status=400)
+                addon = create_menu_addon(
+                    menu_item_id=int(raw_id),
+                    name=request.POST.get("name", ""),
+                    name_hi=request.POST.get("name_hi", ""),
+                    raw_price=request.POST.get("price", ""),
+                )
+                success_message = f"Added paid add-on '{addon.name}' (+₹{addon.price})."
+            elif action == "delete_addon":
+                raw_id = (request.POST.get("addon_id") or "").strip()
+                if not raw_id.isdigit():
+                    raise AdminCrudError("NOT_FOUND", "Add-on ID is invalid.", status=404)
+                delete_menu_addon(int(raw_id))
+                success_message = "Removed add-on."
             else:
                 raise AdminCrudError("UNKNOWN_ACTION", "Unsupported menu management action.", status=400)
         except AdminCrudError as exc:
@@ -246,6 +271,7 @@ def dashboard_menu_view(request):
             "staff_user": request.user,
             "categories": list(Category.objects.order_by("name")),
             "tags": list(Tag.objects.select_related("section").order_by("section__name", "name")),
+            "addons": list(MenuAddOn.objects.select_related("menu_item").prefetch_related("menu_item__translations").order_by("menu_item_id", "id")),
             "items": item_rows,
             "edit_item": edit_item,
             "food_type_choices": MenuItem.FoodType.choices,
@@ -432,6 +458,78 @@ def dashboard_complaints_view(request):
             "staff_user": request.user,
             "categories": categories,
             "complaints": complaints,
+            "success_message": success_message,
+            "error_message": error_message,
+        },
+        status=status_code,
+    )
+
+
+@staff_role_required(StaffUser.Role.ADMIN)
+@require_http_methods(["GET", "POST"])
+def dashboard_operations_view(request):
+    status_code = 200
+    success_message = ""
+    error_message = ""
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+        try:
+            if action == "force_close_session":
+                sid = int(request.POST.get("session_id") or 0)
+                force_close_session(sid, request.user)
+                success_message = f"Force-closed session #{sid}."
+            elif action == "cancel_order":
+                oid = int(request.POST.get("order_id") or 0)
+                admin_cancel_order(oid, request.POST.get("reason", ""))
+                success_message = f"Cancelled Order #{oid}."
+            elif action == "mark_cash_paid":
+                bid = int(request.POST.get("bill_id") or 0)
+                mark_cash_bill_paid(bid, request.user)
+                success_message = f"Marked Bill #{bid} as Cash Paid."
+            elif action == "adjust_points":
+                cid = int(request.POST.get("customer_id") or 0)
+                cust = admin_adjust_customer_points(cid, request.POST.get("delta", "0"))
+                success_message = f"Updated {cust.name or cust.phone_number} points to {cust.loyalty_points}."
+            elif action == "delete_feedback":
+                fid = int(request.POST.get("feedback_id") or 0)
+                admin_delete_feedback(fid)
+                success_message = f"Removed review #{fid}."
+            else:
+                raise AdminCrudError("UNKNOWN_ACTION", "Unsupported operations action.", status=400)
+        except (AdminCrudError, SessionError, PaymentError, ValueError) as exc:
+            error_message = getattr(exc, "message", str(exc))
+            status_code = getattr(exc, "status", 400)
+
+    orders = list(
+        Order.objects.select_related("session__table", "placed_by")
+        .order_by("-created_at")[:30]
+    )
+    sessions = list(
+        TableSession.objects.select_related("table", "customer")
+        .order_by("-started_at")[:25]
+    )
+    bills = list(
+        Bill.objects.select_related("session__table", "session__customer")
+        .order_by("-created_at")[:25]
+    )
+    customers = list(Customer.objects.order_by("-id")[:30])
+    feedbacks = list(
+        Feedback.objects.select_related("order_item__menu_item", "order_item__order__placed_by")
+        .prefetch_related("order_item__menu_item__translations")
+        .order_by("-created_at")[:25]
+    )
+
+    return render(
+        request,
+        "dashboard/operations_manage.html",
+        {
+            "staff_user": request.user,
+            "orders": orders,
+            "sessions": sessions,
+            "bills": bills,
+            "customers": customers,
+            "feedbacks": feedbacks,
             "success_message": success_message,
             "error_message": error_message,
         },

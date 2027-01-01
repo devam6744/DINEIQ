@@ -246,3 +246,16 @@ All customer, kitchen, waiter, and custom admin templates share one cohesive CSS
 
 
 
+
+
+## V2 Enhancements (UI/UX, Paid Add-ons, AI Nutrition, Kitchen Stability & Full Admin Control)
+- **How it works:**
+  - `MenuAddOn` stores dish-specific paid extras (`price`), and `place_order()` computes `price_at_order = menu_item.price + addon_total` strictly on the server inside `transaction.atomic()`, snapshotting selected add-ons in `OrderItem.addons_snapshot`.
+  - `catalog.py` aggregates `Feedback` ratings and recent reviews per dish in a single query (`_build_ratings_map`) so guests see ratings/reviews before and after ordering.
+  - `kitchen-kds.js` diffs each order card by JSON signature before updating the DOM, preventing polling flicker every 2.5 s; `mark_ready()` accepts both `accepted` and `preparing` while enforcing the unpaid takeaway lock (`BR-23`).
+  - `llm.py` + `catalog.py` handle both dish picks and general nutrition/food Q&A, while `OTP_MODE=smtp` is wired in standby in `accounts/services/otp.py`.
+- **Viva Q&A:**
+  1. *Q: Why do you snapshot add-on names and prices in `OrderItem` instead of only linking `MenuAddOn`?*  
+     *A: If the admin later changes an add-on's price or deletes it, historical bills and tax invoices must still show the exact price paid at order time.*
+  2. *Q: How does the kitchen screen stay stable during 2.5-second polling?*  
+     *A: Each order card stores a serialized signature (`data-kds-sig`); on every poll, unchanged cards are left untouched in the DOM instead of clearing and rebuilding the entire grid.*

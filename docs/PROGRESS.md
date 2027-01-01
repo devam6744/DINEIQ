@@ -72,6 +72,14 @@
   - E-commerce Customer Menu (`templates/menu/menu.html`, `static/js/menu-cart.js`): full-screen 3-zone workspace (sticky left category/veg rail + center AI assistant, live filter & dish grid + right tabbed Cart/Orders/Bill dock, plus 2-zone tablet and sticky mobile cart sheet), clickable Dish Detail & Add-On modal (spice level + prep add-ons + custom note), and Profile & Loyalty wallet slide-over drawer.
   - Operations & Custom Admin Suite (`templates/orders/*`, `templates/dashboard/_base.html`, `templates/dashboard/*`, `static/js/admin-dashboard.js`): unified full-width Kitchen KDS, Waiter Floor Queue, Assisted Order POS, Order History grid, and custom Admin App Shell with persistent dark-espresso sidebar and Chart.js re-theming.
 
+- **V2 Enhancements (`feature/v2-improvements` branch):**
+  - Removed large Smart Table showcase panel from `templates/base.html` & `.main-centered`; removed Takeaway option from Table QR entry (`templates/tables/table_entry.html`).
+  - Added Swiggy-style top category bar, slide-in right Cart/Orders drawer (`#topbar-cart-btn` + `#menu-right-dock`), floating animated AI Mascot button & modal (`#ai-fab-btn`), modern CSS motion animations, and full Hindi (`lang=hi`) UI translation dictionary.
+  - Added `MenuAddOn` model + `OrderItem.addon_total`/`addons_snapshot` with server-side pricing, public dish ratings & customer reviews (`rating_avg`, `rating_count`, `reviews`) visible before & after ordering, and 2-minute customer order cancel window (`CUSTOMER_CANCEL_WINDOW_SECONDS = 120`).
+  - Upgraded Kitchen KDS (`orders/services/kitchen.py` + `static/js/kitchen-kds.js`) to remove `Start Preparing` (`accepted -> ready` directly with unpaid takeaway lock) and eliminate polling flicker via DOM diffing.
+  - Upgraded Waiter Assist POS (`templates/orders/waiter_assist.html` + `static/js/waiter-assist.js`) with category chips, veg filter, and live tray preview; switched Top Selling Dishes chart to vertical bars (`indexAxis: "x"`); updated `Reorder` -> `Re-order`; enabled viewing/downloading any bill in `/orders/history/`.
+  - Expanded AI Assistant (`menu/services/llm.py` + `catalog.py`) for nutrition/calories/dietary/food Q&A and rich suggestion cards; added `/dashboard/operations/` & Paid Add-ons CRUD for full custom Admin control; added `OTP_MODE=smtp` standby config in `config/settings.py`, `.env.example`, and `accounts/services/otp.py`.
+
 ## Pending
 - Phase 11: Final hardening — Section 11 & 12 audit, README update, demo rehearsal, removing temporary `DEBUG` quick-login routes, and switching `OTP_MODE` back to `console` in `.env` per owner plan.
 

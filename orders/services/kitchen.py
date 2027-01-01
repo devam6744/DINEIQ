@@ -244,12 +244,20 @@ def mark_ready(order_id: int, staff_user) -> Order:
 
         _ensure_verified_for_kitchen(order)
 
+        # BR-23 & T-09: takeaway-session orders stay locked until paid
+        if order.session.table_id is None and order.session.status != TableSession.Status.PAID:
+            raise KitchenError(
+                "TAKEAWAY_UNPAID",
+                "Takeaway order must be paid before kitchen can mark it ready.",
+                status=409,
+            )
+
         changed = Order.objects.filter(
             pk=order.pk,
-            status=Order.Status.PREPARING,
+            status__in=[Order.Status.ACCEPTED, Order.Status.PREPARING],
         ).update(status=Order.Status.READY, ready_at=now)
         if not changed:
-            raise KitchenError("STATE_CONFLICT", "Order must be Preparing before marking Ready.", status=409)
+            raise KitchenError("STATE_CONFLICT", "Order must be Accepted or Preparing before marking Ready.", status=409)
 
         order.refresh_from_db()
         return order

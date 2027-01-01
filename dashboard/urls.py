@@ -18,4 +18,5 @@ urlpatterns = [
     path("dashboard/tables/", views.dashboard_tables_view, name="tables_manage"),
     path("dashboard/staff/", views.dashboard_staff_view, name="staff_manage"),
     path("dashboard/complaints/", views.dashboard_complaints_view, name="complaints_manage"),
+    path("dashboard/operations/", views.dashboard_operations_view, name="operations_manage"),
 ]

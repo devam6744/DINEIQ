@@ -10,9 +10,10 @@ def validate_image_size_2mb(image) -> None:
 
 
 class Category(models.Model):
-    """Top-level menu section (English name per blueprint)."""
+    """Top-level menu section with optional Hindi label."""
 
     name = models.CharField(max_length=80, unique=True)
+    name_hi = models.CharField(max_length=80, blank=True, default="")
 
     class Meta:
         verbose_name_plural = "categories"
@@ -130,3 +131,29 @@ class MenuItemTag(models.Model):
 
     def __str__(self) -> str:
         return f"{self.menu_item_id} -> {self.tag.name}"
+
+
+class MenuAddOn(models.Model):
+    """Optional paid add-on/extra for a MenuItem (e.g. Extra Cheese, Butter Naan)."""
+
+    menu_item = models.ForeignKey(MenuItem, on_delete=models.CASCADE, related_name="addons")
+    name = models.CharField(max_length=80)
+    name_hi = models.CharField(max_length=80, blank=True, default="")
+    price = models.DecimalField(max_digits=8, decimal_places=2)
+    is_available = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(price__gte=0),
+                name="chk_menuaddon_price_gte_0",
+            ),
+            models.UniqueConstraint(
+                fields=["menu_item", "name"],
+                name="uniq_menu_addon_item_name",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} (+₹{self.price})"

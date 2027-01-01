@@ -1,13 +1,15 @@
 import uuid
-from decimal import Decimal
+from datetime import timedelta
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from accounts.models import Customer, StaffUser
 from complaints.models import Complaint, ComplaintCategory
 from complaints.services import serialize_session_complaint, session_can_complain
-from menu.models import MenuItem
+from menu.models import MenuAddOn, MenuItem
 from menu.services.catalog import normalize_language
 from orders.models import Bill, Feedback, Order, OrderItem
 from orders.services.billing import serialize_bill
@@ -16,6 +18,7 @@ from tables.models import TableSession
 MAX_LINES_PER_ORDER = 30
 MAX_QTY_PER_LINE = 20
 MAX_NOTE_LENGTH = 200
+CUSTOMER_CANCEL_WINDOW_SECONDS = 120
 
 
 class OrderingError(Exception):
@@ -56,6 +59,14 @@ def serialize_order(
             fb = oi.feedback
         except Feedback.DoesNotExist:
             fb = None
+        addons_list = [
+            {
+                "id": a.get("id"),
+                "name": (a.get("name_hi") or a.get("name") or "") if lang == "hi" else (a.get("name") or ""),
+                "price": str(a.get("price") or "0.00"),
+            }
+            for a in (oi.addons_snapshot or [])
+        ]
         items_data.append(
             {
                 "id": oi.pk,
@@ -63,6 +74,8 @@ def serialize_order(
                 "name": _item_display_name(oi.menu_item, lang=lang),
                 "quantity": oi.quantity,
                 "price_at_order": f"{oi.price_at_order:.2f}",
+                "addon_total": f"{oi.addon_total:.2f}",
+                "addons": addons_list,
                 "line_total": f"{line_total:.2f}",
                 "note": oi.note,
                 "is_cancelled": oi.is_cancelled,
@@ -72,8 +85,11 @@ def serialize_order(
             }
         )
 
+    elapsed_secs = max(0.0, (timezone.now() - order.created_at).total_seconds())
+    cancel_seconds_left = max(0, int(CUSTOMER_CANCEL_WINDOW_SECONDS - elapsed_secs))
     can_cancel = (
-        order.status == Order.Status.AWAITING_KITCHEN
+        order.status in (Order.Status.AWAITING_KITCHEN, Order.Status.ACCEPTED)
+        and cancel_seconds_left > 0
         and customer is not None
         and (is_owner or order.placed_by_id == customer.pk)
     )
@@ -87,6 +103,7 @@ def serialize_order(
         "placed_by_name": order.placed_by.name or order.placed_by.phone_number,
         "is_mine": customer is not None and order.placed_by_id == customer.pk,
         "can_cancel": can_cancel,
+        "cancel_seconds_left": cancel_seconds_left,
         "subtotal": f"{subtotal:.2f}",
         "created_at": order.created_at.isoformat(),
         "items": items_data,
@@ -149,7 +166,7 @@ def place_order(
             status=400,
         )
 
-    parsed_lines: list[tuple[int, int, str]] = []
+    parsed_lines: list[tuple[int, int, str, list[int]]] = []
     for raw in raw_items:
         if not isinstance(raw, dict):
             raise OrderingError("INVALID_ITEM", "Each cart line must be an object.", status=400)
@@ -172,9 +189,18 @@ def place_order(
                 f"Cooking note must be {MAX_NOTE_LENGTH} characters or fewer.",
                 status=400,
             )
-        parsed_lines.append((item_id, qty, note))
+        raw_addons = raw.get("addon_ids") or []
+        addon_ids: list[int] = []
+        if isinstance(raw_addons, list):
+            for aid in raw_addons:
+                try:
+                    addon_ids.append(int(aid))
+                except (TypeError, ValueError):
+                    raise OrderingError("INVALID_ADDON", "Invalid add-on ID.", status=400)
+        parsed_lines.append((item_id, qty, note, list(dict.fromkeys(addon_ids))))
 
     item_ids = list({line[0] for line in parsed_lines})
+    all_addon_ids = list({aid for line in parsed_lines for aid in line[3]})
 
     with transaction.atomic():
         # Re-check idempotency inside transaction for simultaneous double-taps
@@ -224,16 +250,45 @@ def place_order(
                 return dup, False
             raise OrderingError("REQUEST_ID_CONFLICT", "Duplicate client_request_id.", status=409)
 
-        order_items = [
-            OrderItem(
-                order=order,
-                menu_item=menu_map[mid],
-                quantity=qty,
-                price_at_order=menu_map[mid].price,  # T-03: always authoritative server price
-                note=note,
+        addon_map = {
+            a.pk: a
+            for a in MenuAddOn.objects.filter(pk__in=all_addon_ids, is_available=True)
+        } if all_addon_ids else {}
+
+        order_items = []
+        for mid, qty, note, addon_ids in parsed_lines:
+            menu_obj = menu_map[mid]
+            addon_total = Decimal("0.00")
+            addons_snapshot = []
+            for aid in addon_ids:
+                addon = addon_map.get(aid)
+                if addon is None or addon.menu_item_id != mid:
+                    raise OrderingError(
+                        "INVALID_ADDON",
+                        "Selected add-on is unavailable or does not belong to this dish.",
+                        status=400,
+                    )
+                addon_total += addon.price
+                addons_snapshot.append(
+                    {
+                        "id": addon.pk,
+                        "name": addon.name,
+                        "name_hi": addon.name_hi,
+                        "price": f"{addon.price:.2f}",
+                    }
+                )
+            unit_price = (menu_obj.price + addon_total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            order_items.append(
+                OrderItem(
+                    order=order,
+                    menu_item=menu_obj,
+                    quantity=qty,
+                    price_at_order=unit_price,  # T-03: always authoritative server price
+                    addon_total=addon_total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+                    addons_snapshot=addons_snapshot,
+                    note=note,
+                )
             )
-            for mid, qty, note in parsed_lines
-        ]
         OrderItem.objects.bulk_create(order_items)
 
         order = (
@@ -251,7 +306,7 @@ def cancel_customer_order(
     is_owner: bool,
     reason: str = "",
 ) -> Order:
-    """Cancel an awaiting_kitchen order per BR-16 (owner: any in session; member: own only)."""
+    """Cancel an order within the 2-minute window (owner: any in session; member: own only)."""
     order = Order.objects.filter(pk=order_id, session=session).first()
     if order is None:
         raise OrderingError("NOT_FOUND", "Order not found.", status=404)
@@ -259,10 +314,20 @@ def cancel_customer_order(
     if not is_owner and order.placed_by_id != customer.pk:
         raise OrderingError("FORBIDDEN", "Table members can only cancel their own orders.", status=403)
 
+    if session.status == TableSession.Status.PAID:
+        raise OrderingError("ORDER_ALREADY_PAID", "Paid orders cannot be cancelled.", status=409)
+
+    if timezone.now() - order.created_at > timedelta(seconds=CUSTOMER_CANCEL_WINDOW_SECONDS):
+        raise OrderingError(
+            "CANCEL_WINDOW_EXPIRED",
+            "Orders can only be cancelled within 2 minutes of placing.",
+            status=409,
+        )
+
     clean_reason = (reason or "Cancelled by customer").strip()[:255]
     changed = Order.objects.filter(
         pk=order.pk,
-        status=Order.Status.AWAITING_KITCHEN,
+        status__in=[Order.Status.AWAITING_KITCHEN, Order.Status.ACCEPTED],
     ).update(
         status=Order.Status.CANCELLED,
         cancelled_by=Order.CancelledBy.CUSTOMER,
@@ -271,7 +336,7 @@ def cancel_customer_order(
     if not changed:
         raise OrderingError(
             "ORDER_ALREADY_HANDLED",
-            "This order has already been accepted or cancelled and cannot be cancelled now.",
+            "This order is already ready/served or cancelled and cannot be cancelled now.",
             status=409,
         )
 

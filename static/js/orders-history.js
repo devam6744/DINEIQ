@@ -27,7 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
           alertEl.textContent = payload?.error?.message || "Could not load order items.";
           alertEl.hidden = false;
           btn.disabled = false;
-          btn.textContent = "Reorder to Cart";
+          btn.textContent = "Re-order";
           return;
         }
         const items = payload.data.items || [];
@@ -38,7 +38,7 @@ document.addEventListener("DOMContentLoaded", () => {
             : "No available items found to reorder.";
           alertEl.hidden = false;
           btn.disabled = false;
-          btn.textContent = "Reorder to Cart";
+          btn.textContent = "Re-order";
           return;
         }
         localStorage.setItem(

@@ -1,9 +1,11 @@
 import json
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.cache import cache
 from django.test import TestCase
+from django.utils import timezone
 
 
 class Phase4MenuAndOrderingTests(TestCase):
@@ -251,11 +253,47 @@ class Phase4MenuAndOrderingTests(TestCase):
         self.assertEqual(self.client.post(f"/api/orders/{owner_order_id}/cancel/").status_code, 404)
         self.assertEqual(self.client.get(f"/api/sessions/{self.dinein_session.id}/status/").status_code, 404)
 
-        # Owner CAN cancel any awaiting_kitchen order in session, but NOT after accepted
+        # Owner CAN cancel within 2-minute window even after accepted, but NOT after 2 minutes expire
         self._login(self.owner)
-        Order.objects.filter(pk=owner_order_id).update(status=Order.Status.ACCEPTED)
-        c_accepted = self.client.post(f"/api/orders/{owner_order_id}/cancel/")
-        self.assertEqual(c_accepted.status_code, 409)
+        Order.objects.filter(pk=owner_order_id).update(
+            status=Order.Status.ACCEPTED,
+            created_at=timezone.now() - timedelta(minutes=3),
+        )
+        c_expired = self.client.post(f"/api/orders/{owner_order_id}/cancel/")
+        self.assertEqual(c_expired.status_code, 409)
+
+    def test_paid_addons_server_side_pricing(self):
+        from menu.models import MenuAddOn
+        from orders.models import Order
+
+        addon = MenuAddOn.objects.create(
+            menu_item=self.paneer,
+            name="Extra Cheese",
+            name_hi="एक्स्ट्रा चीज़",
+            price=Decimal("40.00"),
+            is_available=True,
+        )
+        self._login(self.owner)
+        res = self.client.post(
+            "/api/orders/",
+            data=json.dumps({
+                "client_request_id": str(uuid.uuid4()),
+                "order_type": "dine_in",
+                "items": [
+                    {
+                        "menu_item_id": self.paneer.id,
+                        "quantity": 2,
+                        "addon_ids": [addon.id],
+                    }
+                ],
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(res.status_code, 201)
+        order_id = res.json()["data"]["order"]["id"]
+        oi = Order.objects.get(pk=order_id).items.first()
+        self.assertEqual(oi.addon_total, Decimal("40.00"))
+        self.assertEqual(oi.price_at_order, Decimal("260.00"))
 
     def test_br45_keyword_assistant_and_rate_limit_plus_bilingual_menu(self):
         self._login(self.owner)

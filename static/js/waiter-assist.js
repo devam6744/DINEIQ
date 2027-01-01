@@ -17,8 +17,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const submitBtn = document.getElementById("assist-submit-btn");
   const errorEl = document.getElementById("assist-error");
   const successEl = document.getElementById("assist-success");
+  const trayPreviewEl = document.getElementById("assist-tray-preview");
+  const clearBtn = document.getElementById("assist-clear-btn");
+  const vegBtn = document.getElementById("assist-veg-btn");
 
   let mode = "dine_in";
+  let activeCat = "all";
+  let vegOnly = false;
   const cart = new Map();
   let clientRequestId = makeUuid();
 
@@ -39,8 +44,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!opt) return;
     const phone = opt.dataset.phone || "";
     const name = opt.dataset.name || "";
-    if (phone && !phoneEl.value.trim()) phoneEl.value = phone;
-    if (name && !nameEl.value.trim()) nameEl.value = name;
+    if (phone) phoneEl.value = phone;
+    if (name) nameEl.value = name;
   }
 
   tableEl.addEventListener("change", prefillFromTableOption);
@@ -68,6 +73,50 @@ document.addEventListener("DOMContentLoaded", () => {
     summaryCountEl.textContent = `${totalCount} item${totalCount === 1 ? "" : "s"}`;
     summaryTotalEl.textContent = `₹${totalAmount.toFixed(2)}`;
     submitBtn.disabled = totalCount === 0;
+
+    if (clearBtn) clearBtn.hidden = totalCount === 0;
+    if (trayPreviewEl) {
+      trayPreviewEl.textContent = "";
+      if (cart.size === 0) {
+        const p = document.createElement("p");
+        p.className = "field-helper";
+        p.textContent = "No dishes selected yet. Tap + on dishes to build the order.";
+        trayPreviewEl.appendChild(p);
+      } else {
+        cart.forEach((entry) => {
+          const line = document.createElement("div");
+          line.className = "cart-line-row";
+          const left = document.createElement("div");
+          const nm = document.createElement("strong");
+          nm.textContent = `${entry.quantity}× ${entry.name}`;
+          left.appendChild(nm);
+          if (entry.note) {
+            const nt = document.createElement("div");
+            nt.className = "field-helper";
+            nt.textContent = entry.note;
+            left.appendChild(nt);
+          }
+          const pr = document.createElement("span");
+          pr.className = "field-helper tabular-nums";
+          pr.textContent = `₹${(entry.quantity * entry.price).toFixed(2)}`;
+          line.append(left, pr);
+          trayPreviewEl.appendChild(line);
+        });
+      }
+    }
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      cart.clear();
+      document.querySelectorAll("[data-assist-qty]").forEach((el) => (el.textContent = "0"));
+      document.querySelectorAll("[data-assist-note]").forEach((el) => {
+        el.value = "";
+        el.hidden = true;
+      });
+      clientRequestId = makeUuid();
+      updateSummary();
+    });
   }
 
   document.querySelectorAll("[data-assist-dish]").forEach((row) => {
@@ -115,13 +164,37 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  searchEl.addEventListener("input", () => {
+  function applyAssistFilters() {
     const q = (searchEl.value || "").trim().toLowerCase();
     document.querySelectorAll("[data-assist-dish]").forEach((row) => {
       const hay = row.dataset.search || "";
-      row.hidden = Boolean(q) && !hay.includes(q);
+      const catMatch = activeCat === "all" || row.dataset.catId === activeCat;
+      const vegMatch = !vegOnly || row.dataset.foodType === "veg";
+      const searchMatch = !q || hay.includes(q);
+      row.hidden = !(catMatch && vegMatch && searchMatch);
+    });
+  }
+
+  searchEl.addEventListener("input", applyAssistFilters);
+
+  document.querySelectorAll("[data-assist-cat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeCat = btn.dataset.assistCat;
+      document.querySelectorAll("[data-assist-cat]").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+      });
+      applyAssistFilters();
     });
   });
+
+  if (vegBtn) {
+    vegBtn.addEventListener("click", () => {
+      vegOnly = !vegOnly;
+      vegBtn.classList.toggle("is-active", vegOnly);
+      vegBtn.setAttribute("aria-pressed", String(vegOnly));
+      applyAssistFilters();
+    });
+  }
 
   submitBtn.addEventListener("click", async () => {
     errorEl.hidden = true;

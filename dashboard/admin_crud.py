@@ -3,9 +3,10 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
-from accounts.models import StaffUser
+from accounts.models import Customer, StaffUser
 from complaints.models import ComplaintCategory
-from menu.models import Category, MenuItem, MenuItemTag, MenuItemTranslation, Tag, validate_image_size_2mb
+from menu.models import Category, MenuAddOn, MenuItem, MenuItemTag, MenuItemTranslation, Tag, validate_image_size_2mb
+from orders.models import Feedback, Order
 from tables.models import Table
 from tables.qr import generate_table_qr
 
@@ -280,3 +281,68 @@ def create_complaint_category(name: str) -> ComplaintCategory:
             status=400,
         )
     return ComplaintCategory.objects.create(name=clean_name, is_service_request=False)
+
+
+def create_menu_addon(menu_item_id: int, name: str, name_hi: str, raw_price: str) -> MenuAddOn:
+    item = MenuItem.objects.filter(pk=menu_item_id).first()
+    if item is None:
+        raise AdminCrudError("NOT_FOUND", "Menu item not found.", status=404)
+    clean_name = (name or "").strip()[:80]
+    if not clean_name:
+        raise AdminCrudError("INVALID_NAME", "Add-on name is required.", status=400)
+    try:
+        price = Decimal(str(raw_price or "0").strip()).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, ValueError):
+        raise AdminCrudError("INVALID_PRICE", "Enter a valid add-on price (e.g. 40.00).", status=400)
+    if price < Decimal("0.00") or price > Decimal("9999.99"):
+        raise AdminCrudError("INVALID_PRICE", "Add-on price must be between ₹0 and ₹9999.99.", status=400)
+    try:
+        return MenuAddOn.objects.create(
+            menu_item=item,
+            name=clean_name,
+            name_hi=(name_hi or "").strip()[:80],
+            price=price,
+            is_available=True,
+        )
+    except IntegrityError:
+        raise AdminCrudError("DUPLICATE_ADDON", f"Add-on '{clean_name}' already exists for this dish.", status=409)
+
+
+def delete_menu_addon(addon_id: int) -> None:
+    deleted, _ = MenuAddOn.objects.filter(pk=addon_id).delete()
+    if not deleted:
+        raise AdminCrudError("NOT_FOUND", "Add-on not found.", status=404)
+
+
+def admin_adjust_customer_points(customer_id: int, delta_raw: str) -> Customer:
+    cust = Customer.objects.filter(pk=customer_id).first()
+    if cust is None:
+        raise AdminCrudError("NOT_FOUND", "Customer not found.", status=404)
+    try:
+        delta = int(str(delta_raw or "0").strip())
+    except ValueError:
+        raise AdminCrudError("INVALID_POINTS", "Enter a valid integer point adjustment.", status=400)
+    new_points = max(0, cust.loyalty_points + delta)
+    Customer.objects.filter(pk=cust.pk).update(loyalty_points=new_points)
+    cust.refresh_from_db()
+    return cust
+
+
+def admin_cancel_order(order_id: int, reason: str = "") -> Order:
+    clean_reason = (reason or "Cancelled by Admin").strip()[:255]
+    changed = Order.objects.filter(pk=order_id).exclude(
+        status__in=[Order.Status.SERVED, Order.Status.CANCELLED]
+    ).update(
+        status=Order.Status.CANCELLED,
+        cancelled_by=Order.CancelledBy.STAFF,
+        cancel_reason=clean_reason,
+    )
+    if not changed:
+        raise AdminCrudError("STATE_CONFLICT", "Order is already served or cancelled.", status=409)
+    return Order.objects.get(pk=order_id)
+
+
+def admin_delete_feedback(feedback_id: int) -> None:
+    deleted, _ = Feedback.objects.filter(pk=feedback_id).delete()
+    if not deleted:
+        raise AdminCrudError("NOT_FOUND", "Review not found.", status=404)

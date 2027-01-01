@@ -1,3 +1,4 @@
+from collections import defaultdict
 import re
 from datetime import timedelta
 from decimal import Decimal
@@ -9,6 +10,7 @@ from django.utils import timezone
 
 from menu.models import Category, MenuItem
 from menu.services.llm import query_llm_menu
+from orders.models import Feedback
 
 ASSISTANT_RATE_LIMIT = 10
 ASSISTANT_RATE_WINDOW_SECONDS = 60
@@ -19,6 +21,78 @@ DEFAULT_CATEGORY_IMAGES = {
     "breads & rice": "img/dishes/breads.jpg",
     "beverages & desserts": "img/dishes/beverages.jpg",
 }
+
+CATEGORY_HI_FALLBACK = {
+    "starters": "स्टार्टर्स",
+    "main course": "मुख्य व्यंजन",
+    "breads & rice": "रोटी और चावल",
+    "beverages & desserts": "पेय और मिठाई",
+    "desserts": "मिठाई",
+    "beverages": "पेय पदार्थ",
+    "drinks": "पेय पदार्थ",
+    "snacks": "स्नैक्स",
+    "combos": "कॉम्बो",
+    "thali": "थाली",
+    "chinese": "चाइनीज़",
+    "south indian": "साउथ इंडियन",
+}
+
+TAG_HI_FALLBACK = {
+    "bestseller": "सबसे लोकप्रिय",
+    "spicy": "तीखा",
+    "chef special": "शेफ स्पेशल",
+    "sweet": "मीठा",
+    "refreshing": "ताज़गी भरा",
+    "tandoori": "तंदूरी",
+    "crispy": "कुरकुरा",
+    "creamy": "क्रीमी",
+    "healthy": "हेल्दी",
+}
+
+
+def get_category_display_name(category: Category, lang: str = "en") -> str:
+    if lang == "hi":
+        if getattr(category, "name_hi", "").strip():
+            return category.name_hi.strip()
+        return CATEGORY_HI_FALLBACK.get(category.name.strip().lower(), category.name)
+    return category.name
+
+
+def get_tag_display_name(tag_name: str, lang: str = "en") -> str:
+    if lang == "hi":
+        return TAG_HI_FALLBACK.get(tag_name.strip().lower(), tag_name)
+    return tag_name
+
+
+def _build_ratings_map(item_ids: list[int]) -> dict[int, dict]:
+    if not item_ids:
+        return {}
+    feedbacks = (
+        Feedback.objects.filter(order_item__menu_item_id__in=item_ids)
+        .select_related("order_item__order__placed_by")
+        .order_by("-created_at")
+    )
+    grouped: dict[int, list[Feedback]] = defaultdict(list)
+    for fb in feedbacks:
+        grouped[fb.order_item.menu_item_id].append(fb)
+
+    result: dict[int, dict] = {}
+    for mid, fb_list in grouped.items():
+        count = len(fb_list)
+        avg = round(sum(f.rating for f in fb_list) / count, 1)
+        reviews = []
+        for f in fb_list[:5]:
+            author = (f.order_item.order.placed_by.name or "").strip().split(" ")[0] or "Guest"
+            reviews.append(
+                {
+                    "author": author,
+                    "rating": f.rating,
+                    "comment": f.comment,
+                    "created_at": f.created_at.strftime("%d %b %Y"),
+                }
+            )
+        result[mid] = {"rating_avg": avg, "rating_count": count, "reviews": reviews}
+    return result
 
 
 class AssistantRateLimitError(Exception):
@@ -43,16 +117,26 @@ def resolve_item_image_url(item: MenuItem) -> str:
     return static(rel_path)
 
 
-def serialize_menu_item(item: MenuItem, lang: str = "en") -> dict:
+def serialize_menu_item(item: MenuItem, lang: str = "en", ratings_map: dict[int, dict] | None = None) -> dict:
     translations = {t.language_code: t for t in item.translations.all()}
     chosen = translations.get(lang) or translations.get("en")
     name = chosen.name if chosen else f"Item #{item.pk}"
     description = chosen.description if chosen else ""
-    tags = [mt.tag.name for mt in item.item_tags.all()]
+    tags = [get_tag_display_name(mt.tag.name, lang) for mt in item.item_tags.all()]
+    addons = [
+        {
+            "id": a.pk,
+            "name": (a.name_hi.strip() if lang == "hi" and a.name_hi.strip() else a.name),
+            "price": f"{a.price:.2f}",
+        }
+        for a in item.addons.all()
+        if a.is_available
+    ]
+    rating_info = (ratings_map or {}).get(item.pk, {"rating_avg": None, "rating_count": 0, "reviews": []})
     return {
         "id": item.pk,
         "category_id": item.category_id,
-        "category_name": item.category.name,
+        "category_name": get_category_display_name(item.category, lang),
         "name": name,
         "description": description,
         "price": f"{item.price:.2f}",
@@ -60,28 +144,37 @@ def serialize_menu_item(item: MenuItem, lang: str = "en") -> dict:
         "is_available": item.is_available,
         "image_url": resolve_item_image_url(item),
         "tags": tags,
+        "addons": addons,
+        "rating_avg": rating_info["rating_avg"],
+        "rating_count": rating_info["rating_count"],
+        "reviews": rating_info["reviews"],
     }
 
 
 def get_menu_sections(lang: str = "en") -> list[dict]:
     lang = normalize_language(lang)
-    categories = Category.objects.prefetch_related(
-        "items__category",
-        "items__translations",
-        "items__item_tags__tag",
-    ).order_by("id")
+    categories = list(
+        Category.objects.prefetch_related(
+            "items__category",
+            "items__translations",
+            "items__item_tags__tag",
+            "items__addons",
+        ).order_by("id")
+    )
+    all_item_ids = [item.pk for cat in categories for item in cat.items.all()]
+    ratings_map = _build_ratings_map(all_item_ids)
 
     sections = []
     for category in categories:
         serialized_items = [
-            serialize_menu_item(item, lang=lang)
+            serialize_menu_item(item, lang=lang, ratings_map=ratings_map)
             for item in category.items.all()
         ]
         if serialized_items:
             sections.append(
                 {
                     "id": category.pk,
-                    "name": category.name,
+                    "name": get_category_display_name(category, lang),
                     "items": serialized_items,
                 }
             )
@@ -189,17 +282,18 @@ def search_assistant(customer, query: str, lang: str = "en") -> dict:
     available_items = list(
         MenuItem.objects.filter(is_available=True)
         .select_related("category")
-        .prefetch_related("translations", "item_tags__tag")
+        .prefetch_related("translations", "item_tags__tag", "addons")
     )
+    ratings_map = _build_ratings_map([item.pk for item in available_items])
 
     serialized_by_id = {
-        item.pk: serialize_menu_item(item, lang=lang)
+        item.pk: serialize_menu_item(item, lang=lang, ratings_map=ratings_map)
         for item in available_items
     }
     llm_result = query_llm_menu(raw_query, list(serialized_by_id.values()), lang=lang)
     if llm_result is not None:
         valid_ids, reply = llm_result
-        if valid_ids:
+        if valid_ids or reply:
             matches = [serialized_by_id[mid] for mid in valid_ids]
             return {
                 "source": "llm",

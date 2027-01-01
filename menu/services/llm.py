@@ -44,15 +44,24 @@ def query_llm_menu(query: str, available_catalog: list[dict], lang: str = "en") 
             "food_type": item["food_type"],
             "price_inr": item["price"],
             "tags": item["tags"],
-            "desc": (item["description"] or "")[:120],
+            "rating": item.get("rating_avg"),
+            "desc": (item["description"] or "")[:200],
         }
         for item in available_catalog
     ]
 
-    lang_note = "Reply briefly in Hindi or simple Hinglish." if lang == "hi" else "Reply in 1 short friendly English sentence."
+    lang_note = (
+        "Reply clearly in Hindi (Devanagari) or simple Hinglish."
+        if lang == "hi"
+        else "Reply in 1 to 3 clear, helpful sentences."
+    )
     prompt = (
-        "You are DineIQ's restaurant menu assistant. Select up to 6 matching dish IDs ONLY from the supplied menu JSON. "
-        f"{lang_note} Never invent IDs or prices.\n"
+        "You are DineIQ's Culinary & Nutrition AI Assistant. Help the guest with:\n"
+        "1) Dish recommendations from the supplied Available Menu JSON (select up to 6 matching `item_ids`).\n"
+        "2) Any food, nutrition, calorie/macro estimate, ingredient, allergen, spice-level, or pairing question.\n"
+        "Rules: Use ONLY IDs from Available Menu for `item_ids` (return [] if it is purely a general food/nutrition question). "
+        "Never invent menu items or prices. For nutrition/calories, give a helpful approximate estimate based on standard Indian/restaurant portions. "
+        f"{lang_note}\n"
         f"Available Menu: {json.dumps(compact_menu, ensure_ascii=False)}\n"
         f"Guest Request: {query}"
     )
@@ -121,5 +130,5 @@ def query_llm_menu(query: str, available_catalog: list[dict], lang: str = "en") 
         if len(validated_ids) >= 8:
             break
 
-    reply = str(parsed.get("reply") or "").strip()[:280]
+    reply = str(parsed.get("reply") or "").strip()[:900]
     return validated_ids, reply

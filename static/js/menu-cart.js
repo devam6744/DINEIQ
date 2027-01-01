@@ -8,6 +8,59 @@ document.addEventListener("DOMContentLoaded", () => {
   const csrfToken =
     document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
 
+  const UI_I18N_HI = {
+    cart: "कार्ट",
+    orders_bill: "ऑर्डर और बिल",
+    history: "पुराने ऑर्डर",
+    dining_at_table: "टेबल पर डाइन-इन",
+    takeaway_counter: "टेकअवे काउंटर ऑर्डर",
+    hero_sub: "किसी भी डिश पर क्लिक करके रिव्यू, AI से पोषण जानकारी, मसाला और ऐड-ऑन देखें।",
+    join_code: "जॉइन कोड",
+    join_code_sub: "टेबल पर शेयर करें और वेटर को दिखाएं",
+    waiting_waiter: "वेटर द्वारा आपकी टेबल की पुष्टि का इंतज़ार है।",
+    conn_lost: "कनेक्शन टूट गया, पुनः प्रयास जारी...",
+    all_dishes: "सभी व्यंजन",
+    search_placeholder: "डिश, सामग्री या टैग से खोजें...",
+    veg_only: "शुद्ध शाकाहारी",
+    customize_reviews: "कस्टमाइज़ और रिव्यू",
+    quick_note: "नोट लिखें",
+    paid_addons: "अतिरिक्त ऐड-ऑन",
+    spice_level: "मसाले का स्तर",
+    prep_prefs: "बनाने की पसंद",
+    special_note: "किचन के लिए विशेष नोट (वैकल्पिक)",
+    guest_reviews: "ग्राहकों की रेटिंग और रिव्यू",
+    ask_ai: "AI से पूछें",
+    ai_title: "DineIQ AI असिस्टेंट",
+    ai_sub: "व्यंजन, पोषण, कैलोरी, एलर्जी या पेयरिंग के बारे में पूछें",
+    ai_placeholder: "जैसे: पनीर टिक्का में कैलोरी, हाई प्रोटीन शाकाहारी, 200 के अंदर...",
+    ai_answer: "AI उत्तर",
+    clear: "साफ़ करें",
+    add_btn: "+ जोड़ें",
+    place_order: "ऑर्डर करें",
+    placing_order: "ऑर्डर भेजा जा रहा है...",
+    empty_cart: "आपका कार्ट खाली है। कस्टमाइज़ करने के लिए किसी भी डिश पर क्लिक करें।",
+    add_to_order: "ऑर्डर में जोड़ें",
+    update_tray: "कार्ट अपडेट करें",
+    cancel_order: "ऑर्डर रद्द करें",
+    cancelling: "रद्द हो रहा है...",
+  };
+
+  function tr(key, fallback) {
+    if (lang === "hi" && UI_I18N_HI[key]) return UI_I18N_HI[key];
+    return fallback;
+  }
+
+  if (lang === "hi") {
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const k = el.dataset.i18n;
+      if (UI_I18N_HI[k]) el.textContent = UI_I18N_HI[k];
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      const k = el.dataset.i18nPlaceholder;
+      if (UI_I18N_HI[k]) el.placeholder = UI_I18N_HI[k];
+    });
+  }
+
   const sectionsData = JSON.parse(
     document.getElementById("menu-sections-json")?.textContent || "[]"
   );
@@ -120,6 +173,69 @@ document.addEventListener("DOMContentLoaded", () => {
   const detailQtyEl = document.getElementById("dish-detail-qty");
   const detailAddBtn = document.getElementById("dish-detail-add-btn");
 
+  // Right slide-over drawer elements
+  const dockEl = document.getElementById("menu-right-dock");
+  const dockBackdrop = document.getElementById("dock-drawer-backdrop");
+  const closeDockBtn = document.getElementById("close-dock-btn");
+  const topbarCartBtn = document.getElementById("topbar-cart-btn");
+  const topbarCartCountEl = document.getElementById("topbar-cart-count");
+  const topbarOrdersBtn = document.getElementById("topbar-orders-btn");
+  const topbarOrdersCountEl = document.getElementById("topbar-orders-count");
+
+  // AI Mascot modal elements
+  const aiFabBtn = document.getElementById("ai-fab-btn");
+  const aiModalBackdrop = document.getElementById("ai-modal-backdrop");
+  const aiModalClose = document.getElementById("ai-modal-close");
+  const aiSubmitBtn = document.getElementById("ai-submit-btn");
+  const aiModeBadge = document.getElementById("ai-mode-badge");
+
+  // Dish detail add-ons & reviews elements
+  const paidAddonsWrap = document.getElementById("dish-paid-addons-wrap");
+  const paidAddonsList = document.getElementById("dish-paid-addons-list");
+  const reviewsWrap = document.getElementById("dish-detail-reviews-wrap");
+  const reviewsRatingPill = document.getElementById("dish-detail-rating-pill");
+  const reviewsList = document.getElementById("dish-detail-reviews-list");
+
+  const selectedPaidAddonIds = new Set();
+
+  function openDockDrawer(tabName = "cart") {
+    setActiveDockTab(tabName);
+    if (dockBackdrop) dockBackdrop.hidden = false;
+    if (dockEl) {
+      dockEl.classList.add("is-open");
+      dockEl.setAttribute("aria-hidden", "false");
+    }
+  }
+
+  function closeDockDrawer() {
+    if (dockEl) {
+      dockEl.classList.remove("is-open");
+      dockEl.setAttribute("aria-hidden", "true");
+    }
+    if (dockBackdrop) dockBackdrop.hidden = true;
+  }
+
+  if (topbarCartBtn) topbarCartBtn.addEventListener("click", () => openDockDrawer("cart"));
+  if (topbarOrdersBtn) topbarOrdersBtn.addEventListener("click", () => openDockDrawer("orders"));
+  if (closeDockBtn) closeDockBtn.addEventListener("click", closeDockDrawer);
+  if (dockBackdrop) dockBackdrop.addEventListener("click", closeDockDrawer);
+
+  function openAiModal() {
+    if (!aiModalBackdrop) return;
+    aiModalBackdrop.hidden = false;
+    aiInput?.focus();
+  }
+  function closeAiModal() {
+    if (aiModalBackdrop) aiModalBackdrop.hidden = true;
+  }
+  if (aiFabBtn) aiFabBtn.addEventListener("click", openAiModal);
+  if (aiModalClose) aiModalClose.addEventListener("click", closeAiModal);
+  if (aiModalBackdrop) {
+    aiModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === aiModalBackdrop) closeAiModal();
+    });
+  }
+
   // Profile slide-over drawer
   const profileBackdrop = document.getElementById("profile-drawer-backdrop");
   const openProfileBtn = document.getElementById("open-profile-btn");
@@ -206,10 +322,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const addBtn = document.createElement("button");
         addBtn.type = "button";
         addBtn.className = "add-btn";
-        addBtn.textContent = "+ Add";
+        addBtn.textContent = tr("add_btn", "+ Add");
         addBtn.addEventListener("click", () => {
           updateCartQty(id, 1);
-          showToast(`${item.name} added to cart`);
+          showToast(`${item.name} ${lang === "hi" ? "कार्ट में जोड़ा गया" : "added to cart"}`);
         });
         qtySlot.appendChild(addBtn);
       } else {
@@ -240,6 +356,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function getEntryAddonTotal(item, entry) {
+    const ids = entry?.addonIds || [];
+    if (!ids.length || !item?.addons) return 0;
+    let sum = 0;
+    ids.forEach((aid) => {
+      const found = item.addons.find((a) => a.id === aid);
+      if (found) sum += Number(found.price);
+    });
+    return sum;
+  }
+
+  function getEntryUnitPrice(item, entry) {
+    return Number(item.price) + getEntryAddonTotal(item, entry);
+  }
+
   function computeCartTotals() {
     let totalCount = 0;
     let totalPrice = 0;
@@ -247,7 +378,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const item = itemMap.get(id);
       if (!item) return;
       totalCount += entry.quantity;
-      totalPrice += Number(item.price) * entry.quantity;
+      totalPrice += getEntryUnitPrice(item, entry) * entry.quantity;
     });
     return { totalCount, totalPrice };
   }
@@ -256,6 +387,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const { totalCount, totalPrice } = computeCartTotals();
 
     if (dockCartCountEl) dockCartCountEl.textContent = String(totalCount);
+    if (topbarCartCountEl) topbarCartCountEl.textContent = String(totalCount);
     if (railCartBadgeEl) railCartBadgeEl.textContent = String(totalCount);
     if (desktopCartTotalPill) desktopCartTotalPill.textContent = formatINR(totalPrice);
 
@@ -264,7 +396,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       stickyBar.hidden = false;
       stickySummary.textContent = `${totalCount} item${totalCount > 1 ? "s" : ""} · ${formatINR(totalPrice)}`;
-      placeOrderBtn.textContent = `Place Order · ${formatINR(totalPrice)}`;
+      placeOrderBtn.textContent = `${tr("place_order", "Place Order")} · ${formatINR(totalPrice)}`;
     }
 
     if (desktopCartEstWrap && desktopEstSub && desktopEstGst && desktopEstTotal) {
@@ -282,7 +414,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (desktopPlaceOrderBtn) {
       desktopPlaceOrderBtn.disabled = totalCount === 0 || sessionStatus.status !== "active";
       desktopPlaceOrderBtn.textContent =
-        totalCount > 0 ? `Place Order · ${formatINR(totalPrice)}` : "Place Order";
+        totalCount > 0 ? `${tr("place_order", "Place Order")} · ${formatINR(totalPrice)}` : tr("place_order", "Place Order");
     }
   }
 
@@ -293,7 +425,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const p = document.createElement("p");
       p.className = "card-subtitle";
       p.style.margin = "4px 0";
-      p.textContent = "Your order tray is empty. Click any dish to customize and add it.";
+      p.textContent = tr("empty_cart", "Your order tray is empty. Click any dish to customize and add it.");
       targetEl.appendChild(p);
       if (placeBtnEl) placeBtnEl.disabled = true;
       return;
@@ -313,6 +445,20 @@ document.addEventListener("DOMContentLoaded", () => {
       title.textContent = item.name;
       left.appendChild(title);
 
+      if (entry.addonIds && entry.addonIds.length > 0 && item.addons) {
+        const addonNames = entry.addonIds
+          .map((aid) => item.addons.find((a) => a.id === aid))
+          .filter(Boolean)
+          .map((a) => `${a.name} (+₹${a.price})`);
+        if (addonNames.length > 0) {
+          const addonEl = document.createElement("div");
+          addonEl.className = "field-helper";
+          addonEl.style.color = "#C84B31";
+          addonEl.textContent = addonNames.join(", ");
+          left.appendChild(addonEl);
+        }
+      }
+
       if (entry.note) {
         const noteEl = document.createElement("div");
         noteEl.className = "field-helper";
@@ -327,7 +473,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const priceEl = document.createElement("span");
       priceEl.className = "field-helper tabular-nums";
-      priceEl.textContent = formatINR(Number(item.price) * entry.quantity);
+      priceEl.textContent = formatINR(getEntryUnitPrice(item, entry) * entry.quantity);
 
       const editBtn = document.createElement("button");
       editBtn.type = "button";
@@ -477,7 +623,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  function updateCartQty(itemId, nextQty, customNote = undefined) {
+  function updateCartQty(itemId, nextQty, customNote = undefined, customAddonIds = undefined) {
     resetClientRequestId();
     const clamped = Math.max(0, Math.min(20, nextQty));
     const existing = cart.get(itemId);
@@ -485,7 +631,8 @@ document.addEventListener("DOMContentLoaded", () => {
       cart.delete(itemId);
     } else {
       const finalNote = customNote !== undefined ? customNote : existing ? existing.note : "";
-      cart.set(itemId, { quantity: clamped, note: finalNote });
+      const finalAddons = customAddonIds !== undefined ? customAddonIds : existing?.addonIds || [];
+      cart.set(itemId, { quantity: clamped, note: finalNote, addonIds: finalAddons });
       const noteInput = document.getElementById(`note-${itemId}`);
       if (noteInput && customNote !== undefined) {
         noteInput.value = finalNote;
@@ -514,8 +661,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!detailAddBtn || activeDetailItemId === null) return;
     const item = itemMap.get(activeDetailItemId);
     if (!item) return;
-    const total = Number(item.price) * activeDetailQty;
-    detailAddBtn.textContent = `${cart.has(activeDetailItemId) ? "Update Tray" : "Add to Order"} · ${formatINR(total)}`;
+    let addonSum = 0;
+    selectedPaidAddonIds.forEach((aid) => {
+      const found = (item.addons || []).find((a) => a.id === aid);
+      if (found) addonSum += Number(found.price);
+    });
+    const total = (Number(item.price) + addonSum) * activeDetailQty;
+    const verb = cart.has(activeDetailItemId) ? tr("update_tray", "Update Tray") : tr("add_to_order", "Add to Order");
+    detailAddBtn.textContent = `${verb} · ${formatINR(total)}`;
   }
 
   function openDishDetail(itemId) {
@@ -547,6 +700,72 @@ document.addEventListener("DOMContentLoaded", () => {
     detailTitle.textContent = item.name;
     detailDesc.textContent = item.description || "Freshly prepared to order by our kitchen team.";
     detailPrice.textContent = formatINR(item.price);
+
+    // Paid add-ons
+    selectedPaidAddonIds.clear();
+    if (existing && Array.isArray(existing.addonIds)) {
+      existing.addonIds.forEach((aid) => selectedPaidAddonIds.add(aid));
+    }
+    if (paidAddonsWrap && paidAddonsList) {
+      paidAddonsList.textContent = "";
+      const addons = item.addons || [];
+      if (addons.length === 0) {
+        paidAddonsWrap.hidden = true;
+      } else {
+        paidAddonsWrap.hidden = false;
+        addons.forEach((addon) => {
+          const label = document.createElement("label");
+          label.className = "paid-addon-row";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = selectedPaidAddonIds.has(addon.id);
+          cb.addEventListener("change", () => {
+            if (cb.checked) selectedPaidAddonIds.add(addon.id);
+            else selectedPaidAddonIds.delete(addon.id);
+            updateDetailBtnLabel();
+          });
+          const nm = document.createElement("span");
+          nm.textContent = addon.name;
+          const pr = document.createElement("strong");
+          pr.className = "tabular-nums";
+          pr.textContent = `+${formatINR(addon.price)}`;
+          label.append(cb, nm, pr);
+          paidAddonsList.appendChild(label);
+        });
+      }
+    }
+
+    // Public Customer Ratings & Reviews (before & after order)
+    if (reviewsWrap && reviewsRatingPill && reviewsList) {
+      reviewsList.textContent = "";
+      const reviews = item.reviews || [];
+      if (!item.rating_avg && reviews.length === 0) {
+        reviewsWrap.hidden = true;
+      } else {
+        reviewsWrap.hidden = false;
+        reviewsRatingPill.textContent = `★ ${item.rating_avg} (${item.rating_count})`;
+        reviews.forEach((rev) => {
+          const card = document.createElement("div");
+          card.className = "dish-review-item";
+          const top = document.createElement("div");
+          top.className = "dish-review-top";
+          const who = document.createElement("strong");
+          who.textContent = `${rev.author} · ★ ${rev.rating}/5`;
+          const dt = document.createElement("span");
+          dt.className = "field-helper";
+          dt.textContent = rev.created_at;
+          top.append(who, dt);
+          card.appendChild(top);
+          if (rev.comment) {
+            const txt = document.createElement("p");
+            txt.className = "dish-review-comment";
+            txt.textContent = rev.comment;
+            card.appendChild(txt);
+          }
+          reviewsList.appendChild(card);
+        });
+      }
+    }
 
     // Reset modifier chips and prefill existing note
     activeSpice = "Regular";
@@ -642,9 +861,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const freeNote = detailNoteInput.value.trim();
       if (freeNote) parts.push(freeNote);
       const composedNote = parts.join(" · ").slice(0, 200);
-      updateCartQty(activeDetailItemId, activeDetailQty, composedNote);
+      updateCartQty(
+        activeDetailItemId,
+        activeDetailQty,
+        composedNote,
+        Array.from(selectedPaidAddonIds)
+      );
       closeDishDetail();
-      if (item) showToast(`${item.name} (${activeDetailQty}×) added to order`);
+      if (item) showToast(`${item.name} (${activeDetailQty}×) ${lang === "hi" ? "ऑर्डर में जोड़ा गया" : "added to order"}`);
     });
   }
 
@@ -769,6 +993,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (cartBackdrop && !cartBackdrop.hidden) closeCart();
       if (detailBackdrop && !detailBackdrop.hidden) closeDishDetail();
       if (profileBackdrop && !profileBackdrop.hidden) profileBackdrop.hidden = true;
+      if (aiModalBackdrop && !aiModalBackdrop.hidden) closeAiModal();
+      if (dockEl && dockEl.classList.contains("is-open")) closeDockDrawer();
     }
   });
 
@@ -777,7 +1003,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (cart.size === 0) return;
     if (errEl) errEl.hidden = true;
     btnEl.disabled = true;
-    btnEl.textContent = "Placing order...";
+    btnEl.textContent = tr("placing_order", "Placing order...");
 
     const items = [];
     cart.forEach((entry, id) => {
@@ -785,6 +1011,7 @@ document.addEventListener("DOMContentLoaded", () => {
         menu_item_id: id,
         quantity: entry.quantity,
         note: entry.note || "",
+        addon_ids: entry.addonIds || [],
       });
     });
 
@@ -885,6 +1112,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const orders = statusObj.orders || [];
     if (dockOrdersCountEl) dockOrdersCountEl.textContent = String(orders.length);
+    if (topbarOrdersCountEl) topbarOrdersCountEl.textContent = String(orders.length);
     if (railOrdersBadgeEl) railOrdersBadgeEl.textContent = String(orders.length);
 
     const activeInsideRate =
@@ -979,13 +1207,17 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       if (order.can_cancel) {
+        const secs = Math.max(0, Number(order.cancel_seconds_left || 0));
+        const minsPart = Math.floor(secs / 60);
+        const secsPart = String(secs % 60).padStart(2, "0");
+        const cancelLabel = `${tr("cancel_order", "Cancel Order")} (${minsPart}:${secsPart})`;
         const cancelBtn = document.createElement("button");
         cancelBtn.type = "button";
         cancelBtn.className = "btn-danger-outline";
-        cancelBtn.textContent = "Cancel Waiting Order";
+        cancelBtn.textContent = cancelLabel;
         cancelBtn.addEventListener("click", async () => {
           cancelBtn.disabled = true;
-          cancelBtn.textContent = "Cancelling...";
+          cancelBtn.textContent = tr("cancelling", "Cancelling...");
           try {
             const res = await fetch(`/api/orders/${order.id}/cancel/`, {
               method: "POST",
@@ -999,7 +1231,7 @@ document.addEventListener("DOMContentLoaded", () => {
             await fetchSessionStatus();
           } catch (_e) {
             cancelBtn.disabled = false;
-            cancelBtn.textContent = "Cancel Waiting Order";
+            cancelBtn.textContent = cancelLabel;
           }
         });
         card.appendChild(cancelBtn);
@@ -1788,27 +2020,45 @@ document.addEventListener("DOMContentLoaded", () => {
         const nm = document.createElement("strong");
         nm.textContent = `${it.name} · ${formatINR(it.price)}`;
         info.appendChild(nm);
+
+        const metaLine = document.createElement("div");
+        metaLine.className = "ai-result-meta";
+        const catSpan = document.createElement("span");
+        catSpan.className = "tag-pill";
+        catSpan.textContent = it.category_name || "Dish";
+        metaLine.appendChild(catSpan);
+        if (it.rating_avg) {
+          const ratSpan = document.createElement("span");
+          ratSpan.className = "dish-rating-badge";
+          ratSpan.textContent = `★ ${it.rating_avg} (${it.rating_count})`;
+          metaLine.appendChild(ratSpan);
+        }
+        info.appendChild(metaLine);
+
         if (it.description) {
           const desc = document.createElement("div");
           desc.className = "field-helper";
           desc.textContent = it.description;
           info.appendChild(desc);
         }
-        info.addEventListener("click", () => openDishDetail(it.id));
+        info.addEventListener("click", () => {
+          closeAiModal();
+          openDishDetail(it.id);
+        });
 
         const add = document.createElement("button");
         add.type = "button";
         add.className = "add-btn";
         const syncAddLabel = () => {
           const curQty = cart.get(it.id)?.quantity || 0;
-          add.textContent = curQty > 0 ? `+ Add (${curQty})` : "+ Add";
+          add.textContent = curQty > 0 ? `+ (${curQty})` : tr("add_btn", "+ Add");
         };
         syncAddLabel();
         add.addEventListener("click", () => {
           const cur = cart.get(it.id);
           updateCartQty(it.id, (cur ? cur.quantity : 0) + 1);
           syncAddLabel();
-          showToast(`${it.name} added to cart`);
+          showToast(`${it.name} ${lang === "hi" ? "कार्ट में जोड़ा गया" : "added to cart"}`);
         });
 
         row.append(info, add);

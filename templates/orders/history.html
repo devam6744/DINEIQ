@@ -58,9 +58,9 @@
       {% if visit.bill %}
       <div class="history-bill-strip">
         <span>Invoice <strong>{{ visit.bill.invoice_number }}</strong> · ₹{{ visit.bill.total_amount }}</span>
-        {% if visit.bill.payment_status == 'paid' %}
-        <a href="/bills/{{ visit.bill.id }}/pdf/" class="btn btn-secondary history-btn-sm">Invoice PDF</a>
-        {% endif %}
+        <a href="/bills/{{ visit.bill.id }}/pdf/" class="btn btn-secondary history-btn-sm">
+          {% if visit.bill.payment_status == 'paid' %}Invoice PDF{% else %}View Bill{% endif %}
+        </a>
       </div>
       {% endif %}
 
@@ -85,7 +85,7 @@
           </ul>
           {% if ord.can_reorder %}
           <button type="button" class="btn btn-primary history-reorder-btn" data-reorder-order="{{ ord.id }}">
-            Reorder to Cart
+            Re-order
           </button>
           {% endif %}
         </div>

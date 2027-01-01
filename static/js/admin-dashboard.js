@@ -74,11 +74,11 @@ document.addEventListener("DOMContentLoaded", () => {
         ],
       },
       options: {
-        indexAxis: "y",
+        indexAxis: "x",
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
-        scales: { x: { beginAtZero: true } },
+        scales: { y: { beginAtZero: true } },
       },
     });
   }

@@ -201,6 +201,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (fn) await fn(reason);
   });
 
+  let lastOrdersSnapshotKey = "";
+
   function renderOrders() {
     const counts = feedData.counts || {};
     updateTabCounts(counts);
@@ -211,16 +213,42 @@ document.addEventListener("DOMContentLoaded", () => {
         ? allOrders
         : allOrders.filter((o) => o.status === activeFilter);
 
-    gridEl.textContent = "";
+    const snapshotKey = `${activeFilter}::${JSON.stringify(filtered)}`;
+    if (snapshotKey === lastOrdersSnapshotKey) {
+      return;
+    }
+    lastOrdersSnapshotKey = snapshotKey;
+
     if (filtered.length === 0) {
+      gridEl.textContent = "";
       emptyEl.hidden = false;
       return;
     }
     emptyEl.hidden = true;
 
-    filtered.forEach((order) => {
+    const existingCards = new Map();
+    gridEl.querySelectorAll("[data-kds-order-id]").forEach((el) => {
+      existingCards.set(Number(el.dataset.kdsOrderId), el);
+    });
+    const activeIds = new Set(filtered.map((o) => o.id));
+    existingCards.forEach((el, oid) => {
+      if (!activeIds.has(oid)) el.remove();
+    });
+
+    filtered.forEach((order, idx) => {
+      const orderSig = JSON.stringify(order);
+      const prevEl = existingCards.get(order.id);
+      if (prevEl && prevEl.dataset.kdsSig === orderSig) {
+        if (gridEl.children[idx] !== prevEl) {
+          gridEl.insertBefore(prevEl, gridEl.children[idx] || null);
+        }
+        return;
+      }
+
       const card = document.createElement("article");
       card.className = `kds-card${order.is_urgent ? " is-urgent" : ""}`;
+      card.dataset.kdsOrderId = String(order.id);
+      card.dataset.kdsSig = orderSig;
 
       // Header row: Badge + Age timer
       const head = document.createElement("div");
@@ -328,28 +356,18 @@ document.addEventListener("DOMContentLoaded", () => {
           );
         });
         actions.append(acceptBtn, rejectBtn);
-      } else if (order.status === "accepted") {
-        const prepBtn = document.createElement("button");
-        prepBtn.type = "button";
-        prepBtn.className = "btn btn-primary";
-        prepBtn.textContent = order.can_start_preparing ? "Start Preparing" : "Locked Until Paid";
-        prepBtn.disabled = !order.can_start_preparing;
-        if (order.can_start_preparing) {
-          prepBtn.addEventListener("click", () => {
-            prepBtn.disabled = true;
-            postKitchenApi(`/api/kitchen/orders/${order.id}/preparing/`);
-          });
-        }
-        actions.appendChild(prepBtn);
-      } else if (order.status === "preparing") {
+      } else if (order.status === "accepted" || order.status === "preparing") {
         const readyBtn = document.createElement("button");
         readyBtn.type = "button";
         readyBtn.className = "btn btn-primary";
-        readyBtn.textContent = "Mark Ready";
-        readyBtn.addEventListener("click", () => {
-          readyBtn.disabled = true;
-          postKitchenApi(`/api/kitchen/orders/${order.id}/ready/`);
-        });
+        readyBtn.textContent = order.can_start_preparing ? "Mark Ready" : "Locked Until Paid";
+        readyBtn.disabled = !order.can_start_preparing;
+        if (order.can_start_preparing) {
+          readyBtn.addEventListener("click", () => {
+            readyBtn.disabled = true;
+            postKitchenApi(`/api/kitchen/orders/${order.id}/ready/`);
+          });
+        }
         actions.appendChild(readyBtn);
       } else if (order.status === "ready") {
         const waitTag = document.createElement("span");
@@ -359,7 +377,11 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       card.appendChild(actions);
-      gridEl.appendChild(card);
+      if (prevEl) {
+        gridEl.replaceChild(card, prevEl);
+      } else {
+        gridEl.insertBefore(card, gridEl.children[idx] || null);
+      }
     });
   }
 

@@ -77,12 +77,32 @@
             </label>
           </div>
         </section>
+
+        <section class="auth-card waiter-assist-card" style="margin-top:14px;">
+          <div class="sheet-head" style="margin-bottom:8px;">
+            <h2 class="section-title">Selected Tray</h2>
+            <button type="button" id="assist-clear-btn" class="note-toggle-btn" hidden>Clear All</button>
+          </div>
+          <div id="assist-tray-preview" class="cart-lines">
+            <p class="field-helper">No dishes selected yet. Tap + on dishes to build the order.</p>
+          </div>
+        </section>
       </div>
 
       <section class="auth-card waiter-assist-card">
         <div class="waiter-assist-menu-head">
           <h2 class="card-title">Select Dishes</h2>
-          <input id="assist-search" type="search" class="field-input" placeholder="Search available dishes...">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input id="assist-search" type="search" class="field-input" placeholder="Search available dishes..." style="flex:1;min-width:180px;">
+            <button type="button" id="assist-veg-btn" class="filter-chip" aria-pressed="false">Veg Only</button>
+          </div>
+        </div>
+
+        <div class="chip-bar" style="margin:10px 0 12px;overflow-x:auto;flex-wrap:nowrap;" role="group" aria-label="Dish categories">
+          <button type="button" class="filter-chip is-active" data-assist-cat="all">All</button>
+          {% for sec in sections %}
+          <button type="button" class="filter-chip" data-assist-cat="{{ sec.id }}">{{ sec.name }}</button>
+          {% endfor %}
         </div>
 
         <div id="assist-menu-list" class="waiter-assist-menu">
@@ -93,12 +113,27 @@
                 class="waiter-assist-dish"
                 data-assist-dish
                 data-id="{{ item.id }}"
+                data-cat-id="{{ sec.id }}"
+                data-food-type="{{ item.food_type }}"
                 data-name="{{ item.name }}"
                 data-price="{{ item.price }}"
                 data-search="{{ item.name|lower }} {{ sec.name|lower }}"
               >
                 <div class="waiter-assist-dish-info">
-                  <strong>{{ item.name }}</strong>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="food-mark food-mark--{{ item.food_type }}" aria-hidden="true">
+                      <svg width="8" height="8" viewBox="0 0 8 8">
+                        {% if item.food_type == "non_veg" %}
+                        <polygon points="4,1 7,7 1,7" fill="#B91C1C"/>
+                        {% elif item.food_type == "egg" %}
+                        <circle cx="4" cy="4" r="3" fill="#D97706"/>
+                        {% else %}
+                        <circle cx="4" cy="4" r="3" fill="#15803D"/>
+                        {% endif %}
+                      </svg>
+                    </span>
+                    <strong>{{ item.name }}</strong>
+                  </div>
                   <span class="field-helper">{{ sec.name }} · ₹{{ item.price }}</span>
                   <input
                     type="text"

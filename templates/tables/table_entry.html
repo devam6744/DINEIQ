@@ -41,20 +41,6 @@
         </svg>
       </button>
     </form>
-
-    <form method="post" action="/session/start/" class="choice-form" data-loading-form>
-      {% csrf_token %}
-      <input type="hidden" name="session_type" value="takeaway">
-      <button type="submit" class="choice-btn" data-loading-label="Starting takeaway...">
-        <span>
-          <span class="choice-title">Takeaway (Pack &amp; Pick Up)</span>
-          <span class="choice-meta">Pay after kitchen accepts · Token counter pickup</span>
-        </span>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M5 12h14M13 6l6 6-6 6"/>
-        </svg>
-      </button>
-    </form>
   </div>
 </section>
 {% endblock %}
