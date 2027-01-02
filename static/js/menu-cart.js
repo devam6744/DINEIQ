@@ -2021,8 +2021,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // User-friendly AI Dish Assistant (BR-45, BR-46, textContent only)
   const aiJumpBtn = document.getElementById("ai-jump-btn");
-  const aiSubmitBtn = document.getElementById("ai-submit-btn");
-  const aiModeBadge = document.getElementById("ai-mode-badge");
 
   if (aiJumpBtn && aiInput) {
     aiJumpBtn.addEventListener("click", () => {
