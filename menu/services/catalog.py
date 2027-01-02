@@ -215,6 +215,24 @@ def _check_assistant_rate_limit(customer_id: int) -> None:
     cache.set(key, record, timeout=ttl)
 
 
+MOOD_SYNONYMS = {
+    "comfort": ["dal", "paneer", "rice", "biryani", "butter", "masala"],
+    "tired": ["dal", "rice", "tea", "chai", "coffee", "lassi", "soup"],
+    "light": ["salad", "soup", "lassi", "idli", "veg", "roti", "jeera"],
+    "healthy": ["veg", "tikka", "dal", "salad", "grilled", "paneer"],
+    "protein": ["paneer", "chicken", "egg", "dal", "tikka"],
+    "gym": ["paneer", "chicken", "egg", "tikka", "dal"],
+    "spicy": ["spicy", "tikka", "chilli", "masala", "mirch", "schezwan"],
+    "teekha": ["spicy", "tikka", "chilli", "masala"],
+    "sweet": ["sweet", "gulab", "jamun", "dessert", "kheer", "ice", "lassi"],
+    "meetha": ["sweet", "gulab", "jamun", "dessert", "lassi"],
+    "refreshing": ["lassi", "mint", "lime", "soda", "mojito", "cold", "drink"],
+    "thanda": ["lassi", "cold", "ice", "mojito", "lime", "drink"],
+    "celebration": ["biryani", "special", "platter", "paneer", "chicken", "dessert"],
+    "hungry": ["biryani", "thali", "main", "butter", "naan", "paneer"],
+}
+
+
 def _keyword_search(available_items: list[MenuItem], raw_query: str, lang: str) -> dict:
     # Optional price ceiling hint like "under 200" or "below 150"
     max_price: Decimal | None = None
@@ -225,7 +243,12 @@ def _keyword_search(available_items: list[MenuItem], raw_query: str, lang: str) 
     else:
         cleaned = raw_query.lower()
 
-    tokens = [tok for tok in re.findall(r"[\w\u0900-\u097F]+", cleaned) if tok not in {"food", "dish", "items", "item", "me"}]
+    raw_tokens = [tok for tok in re.findall(r"[\w\u0900-\u097F]+", cleaned) if tok not in {"food", "dish", "items", "item", "me", "i", "am", "feeling", "want", "something", "for"}]
+    expanded_tokens: list[str] = list(raw_tokens)
+    for tok in raw_tokens:
+        if tok in MOOD_SYNONYMS:
+            expanded_tokens.extend(MOOD_SYNONYMS[tok])
+    tokens = list(dict.fromkeys(expanded_tokens))
 
     scored: list[tuple[int, dict]] = []
     for item in available_items:
@@ -259,11 +282,18 @@ def _keyword_search(available_items: list[MenuItem], raw_query: str, lang: str) 
 
     scored.sort(key=lambda pair: (-pair[0], Decimal(pair[1]["price"]), pair[1]["id"]))
     matches = [pair[1] for pair in scored[:8]]
-    summary = (
-        f"Found {len(matches)} available option{'s' if len(matches) != 1 else ''}."
-        if matches
-        else "No available dishes matched that search. Try 'paneer', 'spicy', 'tandoor', or 'sweet'."
-    )
+    if matches:
+        summary = (
+            f"आपके मूड और पसंद के हिसाब से {len(matches)} बेहतरीन विकल्प मिले हैं।"
+            if lang == "hi"
+            else f"Here are {len(matches)} great fresh picks matched to what you're craving."
+        )
+    else:
+        summary = (
+            "कोई सटीक डिश नहीं मिली — 'paneer', 'spicy', 'comfort' या 'under 200' ट्राई करें।"
+            if lang == "hi"
+            else "No exact match found. Try 'comfort', 'high protein', 'spicy', 'sweet', or 'under 200'."
+        )
     return {"source": "keyword", "summary": summary, "items": matches}
 
 

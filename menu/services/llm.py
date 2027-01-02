@@ -51,16 +51,17 @@ def query_llm_menu(query: str, available_catalog: list[dict], lang: str = "en") 
     ]
 
     lang_note = (
-        "Reply clearly in Hindi (Devanagari) or simple Hinglish."
+        "Reply warmly and thoughtfully in Hindi (Devanagari) or simple Hinglish (2-3 sentences)."
         if lang == "hi"
-        else "Reply in 1 to 3 clear, helpful sentences."
+        else "Reply warmly, thoughtfully, and logically in 2-3 clear sentences."
     )
     prompt = (
-        "You are DineIQ's Culinary & Nutrition AI Assistant. Help the guest with:\n"
-        "1) Dish recommendations from the supplied Available Menu JSON (select up to 6 matching `item_ids`).\n"
-        "2) Any food, nutrition, calorie/macro estimate, ingredient, allergen, spice-level, or pairing question.\n"
-        "Rules: Use ONLY IDs from Available Menu for `item_ids` (return [] if it is purely a general food/nutrition question). "
-        "Never invent menu items or prices. For nutrition/calories, give a helpful approximate estimate based on standard Indian/restaurant portions. "
+        "You are DineIQ's warm, empathetic Culinary & Nutrition Host. Understand the guest's mood, craving, health goal, or question:\n"
+        "1) Match their feeling/mood (e.g., comfort food when tired, light/healthy meal, spicy kick, celebration, rainy-day snack, high-protein) "
+        "with up to 6 BEST matching dishes from Available Menu JSON (`item_ids`).\n"
+        "2) Explain *why* those dishes fit their mood, taste, or nutrition/calories/allergen question.\n"
+        "Rules: Use ONLY IDs from Available Menu for `item_ids` (return [] if purely a general food/nutrition question). "
+        "Never invent menu items or prices. Give helpful approximate nutrition/calorie estimates when asked. "
         f"{lang_note}\n"
         f"Available Menu: {json.dumps(compact_menu, ensure_ascii=False)}\n"
         f"Guest Request: {query}"

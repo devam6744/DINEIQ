@@ -3315,9 +3315,107 @@ a:hover {
 
 .menu-workspace--single {
   display: block;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 18px 20px 96px;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 16px 28px 96px;
+}
+
+.menu-workspace--single .menu-center-stage {
+  max-width: 100%;
+  width: 100%;
+  padding: 0;
+}
+
+/* Dark / Light Theme Support */
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #FAF8F5;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+.theme-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.05);
+}
+.theme-icon-sun { display: none; }
+[data-theme="dark"] .theme-icon-moon { display: none; }
+[data-theme="dark"] .theme-icon-sun { display: block; }
+
+[data-theme="dark"] {
+  --bg: #11100F;
+  --surface: #1C1917;
+  --surface-alt: #26221F;
+  --ink: #FAF8F5;
+  --ink-muted: #A8A29E;
+  --border: #332E2A;
+}
+
+[data-theme="dark"] body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+[data-theme="dark"] .swiggy-top-bar {
+  background: rgba(28, 25, 23, 0.94);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .auth-card,
+[data-theme="dark"] .dish-card,
+[data-theme="dark"] .order-card,
+[data-theme="dark"] .dineiq-modal,
+[data-theme="dark"] .profile-drawer,
+[data-theme="dark"] .kds-modal,
+[data-theme="dark"] .menu-right-drawer,
+[data-theme="dark"] .history-card {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--ink);
+}
+
+[data-theme="dark"] .field-input,
+[data-theme="dark"] .ai-search-input,
+[data-theme="dark"] .menu-quick-search input,
+[data-theme="dark"] .note-input {
+  background: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--ink);
+}
+
+[data-theme="dark"] .filter-chip,
+[data-theme="dark"] .addon-chip {
+  background: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--ink);
+}
+
+[data-theme="dark"] .filter-chip.is-active,
+[data-theme="dark"] .addon-chip.is-selected {
+  background: #C84B31;
+  border-color: #C84B31;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .ai-answer-bubble {
+  background: #26221F;
+  border-color: #78350F;
+}
+
+[data-theme="dark"] .dish-rating-badge {
+  background: rgba(217, 119, 6, 0.22);
+  color: #FDE68A;
+}
+
+[data-theme="dark"] .brand-link img {
+  filter: drop-shadow(0 0 6px rgba(253, 230, 138, 0.3));
 }
 
 .swiggy-top-bar {
